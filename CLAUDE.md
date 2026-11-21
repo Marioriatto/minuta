@@ -1,6 +1,6 @@
 # CLAUDE.md — Colchón Minuta (arquitectura y traspaso)
 
-> Documento vivo. Última actualización: 2026-11-19. Fuente de verdad funcional: el SRS (PDF). Si algo no está en el SRS, **preguntar** antes de decidir.
+> Documento vivo. Última actualización: 2026-11-20. Fuente de verdad funcional: el SRS (PDF). Si algo no está en el SRS, **preguntar** antes de decidir.
 
 ## 1. Qué es el proyecto y cómo se trabaja
 
@@ -27,7 +27,7 @@
 - **No ejecutar nada contra Supabase** desde Claude Code sin permiso explícito. El proyecto Supabase `minuta` es **producción**: pedir "ok" antes de migraciones, despliegues o escrituras.
 - **No tocar** el proyecto Supabase `hackaton-nasa`.
 - `hardware/bridge/bridge.toml` contiene tokens: está en `.gitignore`; nunca subirlo ni pegarlo en el chat.
-- Pendiente: confirmar que `google_secret.txt` está ignorado por git.
+- `google_secret.txt` está ignorado por git (`.gitignore:27`, verificado con `git check-ignore` el 2026-11-20).
 
 ## 2. Decisiones de alcance (y por qué)
 
@@ -185,7 +185,7 @@ Estado: **desplegada (v1) pero aún no ejercitada contra el proyecto real**. Pri
 |---|---|
 | Migraciones + Edge Function | Aplicadas/desplegadas; función **sin probar** |
 | Firmware y puente | Escritos; 30 tests Python pasando en mi entorno; **sin probar con hardware** |
-| Flutter (devices/lights/cradle) | Escrito, sintaxis revisada; **sin `analyze` ni `test` reales** |
+| Flutter (devices/lights/cradle) | `flutter analyze` sin avisos y `flutter test` 166/166 el 2026-11-20 (Flutter con Dart 3.13.5); **sin probar en el teléfono** |
 | Fase 2 (perfiles de bebé) | Sin validación del usuario |
 | Push (RF-03) | **Verificado de punta a punta** el 2026-11-19: puente `--simulate alarm` → alerta `temperature_high` de la cuna → función `push` (`sent:1`) → notificación recibida en el teléfono |
 
@@ -216,14 +216,16 @@ Estado: **desplegada (v1) pero aún no ejercitada contra el proyecto real**. Pri
 
 ## 10. Pendiente y riesgos
 
-**Siguiente:** probar RF-12 en el teléfono con el colchón vinculado; bajar latencia a ≤ 3 s (RNF-01: hoy lotes cada 10 s); registrar `detection_ended` cuando un periodo con duración vence solo; validar Fase 2; limpiar huérfanos de `lib/core/router/`; migración inicial en `supabase/`; revocar `UPDATE` directo en `devices.config`; confirmar `.gitignore` de `google_secret.txt`; Figma si se aportan diseños.
+**Siguiente:** probar RF-12 en el teléfono con el colchón vinculado; bajar latencia a ≤ 3 s (RNF-01: hoy lotes cada 10 s); registrar `detection_ended` cuando un periodo con duración vence solo; validar Fase 2; limpiar huérfanos de `lib/core/router/`; migración inicial en `supabase/`; revocar `UPDATE` directo en `devices.config`; Figma si se aportan diseños.
 
 **Backlog:** en Jira, proyecto **CM** (10 épicas, 32 historias, 75 subtareas, 139 puntos). Detalle y mapeo en `docs/backlog.md`.
 
-**Riesgos:** errores de compilación Dart no detectables sin Flutter; Edge Function nunca ejercitada; pausa del patrón de luces por lectura del HX711; el resultado de los tests de Claude Code en paralelo es desconocido.
+**Riesgos:** Edge Function nunca ejercitada; pausa del patrón de luces por lectura del HX711; el resultado de los tests de Claude Code en paralelo es desconocido.
 
 ## 11. Trampas conocidas (para quien siga)
 - Riverpod 2.6.1: no existe `ref.mounted`; usar `_disposed`.
+- `dart format` parte líneas largas y deja avisos `require_trailing_commas`: correr `dart fix --apply` y `dart format` una segunda vez.
+- `SurfaceCard` es un `Material` (no `DecoratedBox`) para que el efecto de toque de un `ListTile` interno se vea; no volver a `DecoratedBox` con color.
 - `Slider.value` requiere `.clamp(0.0, 100.0).toDouble()`.
 - `pg_cron`/`now()` en tests SQL: `now()` es constante dentro de una transacción.
 - Con el MCP de Supabase, `execute_sql` multi-sentencia solo devuelve el último resultado.
