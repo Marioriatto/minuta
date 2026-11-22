@@ -32,3 +32,6 @@ google_secret.txt
 # Firebase: configuración del proyecto (no versionar)
 android/app/google-services.json
 ios/Runner/GoogleService-Info.plist
+
+# Caché local de la CLI de Supabase
+supabase/.temp/
