@@ -94,7 +94,6 @@ colchon_minuta/
 - `data`: sin imports de `/presentation/`.
 - `<feature>_providers.dart` es el **único** punto de cableado data↔domain.
 
-> Nota: existen archivos huérfanos antiguos en `lib/core/router/{app_router,placeholder_pages,session_status}.dart`. No se han tocado; revisar y borrar en una fase de limpieza.
 
 ## 5. Arquitectura de punta a punta
 
@@ -129,7 +128,7 @@ Librerías: HX711 (Bogdan Necula), Adafruit AHTX0 (+ BusIO). Calibración del fa
 - PC → Arduino: `LIGHT,<0|1>,<brillo 0-100>,<velocidad 0-100>`, `BUZ,<ms>`, `TARE`, `RAW`, `CAL,<factor>`, `PING`.
 
 ### Lógica del puente
-- Lotes cada **10 s**, con reintentos y buffer de **2000** lecturas.
+- RNF-01: lo urgente (eventos y cruces de umbral) sube al instante; el resto, cada **2 s** si hay algo nuevo; poll cada **3 s**. Lecturas guardadas cada 10 s (`sample_interval_s`). Reintentos y buffer de **2000** lecturas.
 - Eventos `presence` / `movement` / `absence`; ausencia y movimiento solo con **periodo de detección abierto**.
 - Comandos de nube: `tare` (colchón), `buzz` (cuna). La app encola `buzz` insertando en `commands` (RLS + trigger `commands_enforce_refs` validan dueño); botón "Hacer sonar la cuna".
 - Luces: estado efectivo = `config` + `ends_at` comparado con `server_time` (el reloj del servidor manda, no el de la PC).
@@ -159,14 +158,15 @@ Estado: **desplegada (v1) pero aún no ejercitada contra el proyecto real**. Pri
 ### Seguridad en base de datos
 - **RLS** activo. Funciones `SECURITY DEFINER` con `set search_path = ''`.
 - `set_*`: ejecutable por `authenticated`; `expire_lights_timers`: solo `service_role`; `anon` sin acceso.
-- **Brecha conocida:** `authenticated` conserva `UPDATE` de columna sobre `devices.config` y `devices.name` (puede saltarse la validación de las funciones). Solo afecta a sus propias filas. No se revocó todavía.
+- **Brecha conocida:** `authenticated` conserva `UPDATE` de columna sobre `devices.config` y `devices.name` (puede saltarse la validación de las funciones). Solo afecta a sus propias filas. La corrige `20261121000000_revoke_devices_update.sql` (escrita, **sin aplicar**).
 - Pendiente: activar *leaked password protection*.
 
 ### Configuración por defecto de luces
 `{"on":false,"brightness":50,"speed":50,"timer_minutes":null,"ends_at":null}`
 
 ### Migraciones
-- Aplicadas en producción: `lights_cradle`, `lights_keep_timer` (una sola sobrecarga de `set_lights`), `baby_weight_from_mattress` (`babies.weight` nullable + `weigh_baby` + trigger `guard_baby_weight`), `push_alerts`, `detection_rpc` y `drop_legacy_detection_overloads`.
+- Aplicadas en producción: `lights_cradle`, `lights_keep_timer` (una sola sobrecarga de `set_lights`), `baby_weight_from_mattress` (`babies.weight` nullable + `weigh_baby` + trigger `guard_baby_weight`), `push_alerts`, `detection_rpc`, `drop_legacy_detection_overloads` y `close_expired_detections` (job `cm-close-detections`: registra `detection_ended` al vencer un periodo; verificado con `list_migrations` el 2026-11-21).
+- Escrita y **sin aplicar**: `revoke_devices_update`.
 - Ojo: en producción el dueño de `babies` es **`owner_id`** (no `parent_id` como dice `docs/fase2_contrato.md`).
 - **Falta** traer a `supabase/` del proyecto la migración inicial (`20261112000000_init.sql` / `reset.sql`).
 
@@ -185,7 +185,7 @@ Estado: **desplegada (v1) pero aún no ejercitada contra el proyecto real**. Pri
 |---|---|
 | Migraciones + Edge Function | Aplicadas/desplegadas; función **sin probar** |
 | Firmware y puente | Escritos; 30 tests Python pasando en mi entorno; **sin probar con hardware** |
-| Flutter (devices/lights/cradle) | `flutter analyze` sin avisos y `flutter test` 166/166 el 2026-11-20 (Flutter con Dart 3.13.5); **sin probar en el teléfono** |
+| Flutter (devices/lights/cradle) | `flutter analyze` sin avisos y `flutter test` 215/215 el 2026-11-21 (Flutter con Dart 3.13.5); **sin probar en el teléfono** |
 | Fase 2 (perfiles de bebé) | Sin validación del usuario |
 | Push (RF-03) | **Verificado de punta a punta** el 2026-11-19: puente `--simulate alarm` → alerta `temperature_high` de la cuna → función `push` (`sent:1`) → notificación recibida en el teléfono |
 
@@ -216,7 +216,7 @@ Estado: **desplegada (v1) pero aún no ejercitada contra el proyecto real**. Pri
 
 ## 10. Pendiente y riesgos
 
-**Siguiente:** probar RF-12 en el teléfono con el colchón vinculado; bajar latencia a ≤ 3 s (RNF-01: hoy lotes cada 10 s); registrar `detection_ended` cuando un periodo con duración vence solo; validar Fase 2; limpiar huérfanos de `lib/core/router/`; migración inicial en `supabase/`; revocar `UPDATE` directo en `devices.config`; Figma si se aportan diseños.
+**Siguiente:** probar RF-12 en el teléfono con el colchón vinculado; validar Fase 2; migración inicial en `supabase/`; aplicar `revoke_devices_update` en producción; Figma si se aportan diseños.
 
 **Backlog:** en Jira, proyecto **CM** (10 épicas, 32 historias, 75 subtareas, 139 puntos). Detalle y mapeo en `docs/backlog.md`.
 
