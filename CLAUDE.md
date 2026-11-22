@@ -158,7 +158,7 @@ Estado: **desplegada (v1) pero aún no ejercitada contra el proyecto real**. Pri
 ### Seguridad en base de datos
 - **RLS** activo. Funciones `SECURITY DEFINER` con `set search_path = ''`.
 - `set_*`: ejecutable por `authenticated`; `expire_lights_timers`: solo `service_role`; `anon` sin acceso.
-- **Brecha conocida:** `authenticated` conserva `UPDATE` de columna sobre `devices.config` y `devices.name` (puede saltarse la validación de las funciones). Solo afecta a sus propias filas. La corrige `20261121000000_revoke_devices_update.sql` (escrita, **sin aplicar**).
+- **Brecha conocida:** `authenticated` conserva `UPDATE` de columna sobre `devices.config` y `devices.name` (puede saltarse la validación de las funciones). Solo afecta a sus propias filas. **Cerrada** el 2026-11-21 con `20261121000000_revoke_devices_update.sql`.
 - Pendiente: activar *leaked password protection*.
 
 ### Configuración por defecto de luces
@@ -166,7 +166,7 @@ Estado: **desplegada (v1) pero aún no ejercitada contra el proyecto real**. Pri
 
 ### Migraciones
 - Aplicadas en producción: `lights_cradle`, `lights_keep_timer` (una sola sobrecarga de `set_lights`), `baby_weight_from_mattress` (`babies.weight` nullable + `weigh_baby` + trigger `guard_baby_weight`), `push_alerts`, `detection_rpc`, `drop_legacy_detection_overloads` y `close_expired_detections` (job `cm-close-detections`: registra `detection_ended` al vencer un periodo; verificado con `list_migrations` el 2026-11-21).
-- Escrita y **sin aplicar**: `revoke_devices_update`.
+- `revoke_devices_update`: aplicada el 2026-11-21 **a mano en el SQL Editor**, así que **no aparece** en `list_migrations` (el historial de migraciones no la registra).
 - Ojo: en producción el dueño de `babies` es **`owner_id`** (no `parent_id` como dice `docs/fase2_contrato.md`).
 - **Falta** traer a `supabase/` del proyecto la migración inicial (`20261112000000_init.sql` / `reset.sql`).
 
@@ -216,7 +216,7 @@ Estado: **desplegada (v1) pero aún no ejercitada contra el proyecto real**. Pri
 
 ## 10. Pendiente y riesgos
 
-**Siguiente:** probar RF-12 en el teléfono con el colchón vinculado; validar Fase 2; migración inicial en `supabase/`; aplicar `revoke_devices_update` en producción; Figma si se aportan diseños.
+**Siguiente:** probar RF-12 en el teléfono con el colchón vinculado; validar Fase 2; migración inicial en `supabase/`; Figma si se aportan diseños.
 
 **Backlog:** en Jira, proyecto **CM** (10 épicas, 32 historias, 75 subtareas, 139 puntos). Detalle y mapeo en `docs/backlog.md`.
 
