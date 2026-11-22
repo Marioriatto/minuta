@@ -76,7 +76,8 @@ colchon_minuta/
 ├─ supabase/
 │  ├─ functions/device/index.ts  # Edge Function de módulos
 │  ├─ config.toml.device-snippet # verify_jwt = false para `device`
-│  └─ migrations/                # 20261119000000_lights_cradle.sql, 20261119000100_lights_keep_timer.sql
+│  ├─ migrations/                # 20261119000000_lights_cradle.sql … 20261121000000_revoke_devices_update.sql
+│  └─ schema/                    # foto del esquema de producción (referencia, no migración)
 ├─ lib/
 │  ├─ app/router/app_router.dart
 │  ├─ core/{errors,router,ui}/   # app_failure, failure_mapper, app_routes, failure_l10n
@@ -168,7 +169,7 @@ Estado: **desplegada (v1) pero aún no ejercitada contra el proyecto real**. Pri
 - Aplicadas en producción: `lights_cradle`, `lights_keep_timer` (una sola sobrecarga de `set_lights`), `baby_weight_from_mattress` (`babies.weight` nullable + `weigh_baby` + trigger `guard_baby_weight`), `push_alerts`, `detection_rpc`, `drop_legacy_detection_overloads` y `close_expired_detections` (job `cm-close-detections`: registra `detection_ended` al vencer un periodo; verificado con `list_migrations` el 2026-11-21).
 - `revoke_devices_update`: aplicada el 2026-11-21 **a mano en el SQL Editor**, así que **no aparece** en `list_migrations` (el historial de migraciones no la registra).
 - Ojo: en producción el dueño de `babies` es **`owner_id`** (no `parent_id` como dice `docs/fase2_contrato.md`).
-- **Falta** traer a `supabase/` del proyecto la migración inicial (`20261112000000_init.sql` / `reset.sql`).
+- **Foto del esquema** de producción: `supabase/schema/produccion_2026-11-21.sql` (`pg_dump --schema-only --schema=public`, sin datos). Es **referencia**, no una migración: ya incluye todas las migraciones de arriba. Para regenerarla: `pg_dump "<cadena Session pooler sin contraseña>" --schema-only --schema=public --no-owner -f supabase/schema/produccion_<fecha>.sql` (host `aws-0-us-east-1.pooler.supabase.com`; la conexión directa `db.<ref>.supabase.co` es solo IPv6). La migración inicial original (`init.sql`) no se recuperó.
 
 ## 7. App Flutter — cómo está hecha
 
@@ -216,7 +217,7 @@ Estado: **desplegada (v1) pero aún no ejercitada contra el proyecto real**. Pri
 
 ## 10. Pendiente y riesgos
 
-**Siguiente:** probar RF-12 en el teléfono con el colchón vinculado; validar Fase 2; migración inicial en `supabase/`; Figma si se aportan diseños.
+**Siguiente:** probar RF-12 en el teléfono con el colchón vinculado; validar Fase 2; Figma si se aportan diseños.
 
 **Backlog:** en Jira, proyecto **CM** (10 épicas, 32 historias, 75 subtareas, 139 puntos). Detalle y mapeo en `docs/backlog.md`.
 
