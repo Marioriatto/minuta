@@ -69,7 +69,7 @@ activa **antes** de arrancar el simulador.
 
 | Prueba | Fecha | Resultado | Notas |
 |---|---|---|---|
-| 1. Iniciar y detener | | | |
-| 2. Movimiento | | | |
-| 3. Ausencia | | | |
-| 4. Fin automático | | | |
+| 1. Iniciar y detener | 2026-11-25 | ✅ Pasó | Puente en modo simulado |
+| 2. Movimiento | 2026-11-25 | ✅ Pasó | |
+| 3. Ausencia | 2026-11-25 | ✅ Pasó | |
+| 4. Fin automático | 2026-11-25 | ✅ Pasó | |

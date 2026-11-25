@@ -1,6 +1,6 @@
 # CLAUDE.md — Colchón Minuta (arquitectura y traspaso)
 
-> Documento vivo. Última actualización: 2026-11-20. Fuente de verdad funcional: el SRS (PDF). Si algo no está en el SRS, **preguntar** antes de decidir.
+> Documento vivo. Última actualización: 2026-11-25. Fuente de verdad funcional: el SRS (PDF). Si algo no está en el SRS, **preguntar** antes de decidir.
 
 ## 1. Qué es el proyecto y cómo se trabaja
 
@@ -146,7 +146,7 @@ Auth: `Authorization: Bearer <token de 64 hex>` → `authenticate_device`.
 | `/poll` | GET/POST | `device_poll(p_device_id)` | 401, 409 |
 | `/ack` | POST | `device_ack_command(p_device_id, p_command_id, p_status, p_result)` | 422 `invalid_command_id` / `invalid_status` |
 
-Estado: **desplegada (v1) pero aún no ejercitada contra el proyecto real**. Primera prueba: `python -m colchon_bridge run --simulate normal`.
+Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el usuario el 2026-11-25 con el puente en modo simulado).
 
 ### Funciones SQL relevantes
 - Dispositivos: `provision_device`, `claim_device` (código de 16 alfanuméricos; errores `invalid_or_used_code`, `device_not_found`), `authenticate_device`, `device_ingest`, `device_poll`, `device_ack_command`.
@@ -184,10 +184,11 @@ Estado: **desplegada (v1) pero aún no ejercitada contra el proyecto real**. Pri
 
 | Pieza | Estado |
 |---|---|
-| Migraciones + Edge Function | Aplicadas/desplegadas; función **sin probar** |
+| Migraciones + Edge Function | Aplicadas/desplegadas; función `device` **funcionando** (2026-11-25) |
+| RF-12 periodo de detección | **Verificado en el teléfono** el 2026-11-25 con `docs/prueba_rf12.md` (iniciar/detener, movimiento, ausencia, fin automático) |
 | Firmware y puente | Escritos; 30 tests Python pasando en mi entorno; **sin probar con hardware** |
 | Flutter (devices/lights/cradle) | `flutter analyze` sin avisos y `flutter test` 215/215 el 2026-11-21 (Flutter con Dart 3.13.5); **sin probar en el teléfono** |
-| Fase 2 (perfiles de bebé) | Sin validación del usuario |
+| Fase 2 (perfiles de bebé) | **Validada por el usuario** el 2026-11-25 |
 | Push (RF-03) | **Verificado de punta a punta** el 2026-11-19: puente `--simulate alarm` → alerta `temperature_high` de la cuna → función `push` (`sent:1`) → notificación recibida en el teléfono |
 
 ### Checklist de primera ejecución
@@ -217,11 +218,11 @@ Estado: **desplegada (v1) pero aún no ejercitada contra el proyecto real**. Pri
 
 ## 10. Pendiente y riesgos
 
-**Siguiente:** probar RF-12 en el teléfono con el colchón vinculado; validar Fase 2; Figma si se aportan diseños.
+**Siguiente:** elegir la próxima historia del backlog (Jira CM); activar *leaked password protection* en Supabase; probar con el hardware real (sin `--simulate`); Figma si se aportan diseños.
 
 **Backlog:** en Jira, proyecto **CM** (10 épicas, 32 historias, 75 subtareas, 139 puntos). Detalle y mapeo en `docs/backlog.md`.
 
-**Riesgos:** Edge Function nunca ejercitada; pausa del patrón de luces por lectura del HX711; el resultado de los tests de Claude Code en paralelo es desconocido.
+**Riesgos:** pausa del patrón de luces por lectura del HX711; el resultado de los tests de Claude Code en paralelo es desconocido.
 
 ## 11. Trampas conocidas (para quien siga)
 - Riverpod 2.6.1: no existe `ref.mounted`; usar `_disposed`.
