@@ -24,6 +24,13 @@ def test_load_ok(tmp_path):
     assert set(cfg.tokens) == {"mattress", "cradle"}
 
 
+def test_feeder_token_is_optional(tmp_path):
+    f = tmp_path / "b.toml"
+    f.write_text(BASE + 'feeder = "%s"\n' % TOKEN)
+    cfg = load_config(f, env={})
+    assert set(cfg.tokens) == {"mattress", "cradle", "feeder"}
+
+
 def test_env_overrides_and_validates(tmp_path):
     f = tmp_path / "b.toml"
     f.write_text(BASE.replace(TOKEN, ""))

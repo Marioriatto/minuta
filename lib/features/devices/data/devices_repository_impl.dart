@@ -73,4 +73,18 @@ class DevicesRepositoryImpl implements DevicesRepository {
           params: {'ms': milliseconds},
         ),
       );
+
+  @override
+  Future<Result<void>> feed({
+    required String deviceId,
+    required int angle,
+    required int seconds,
+  }) =>
+      runCatching<void>(
+        () => _remote.sendCommand(
+          deviceId: deviceId,
+          command: 'feed',
+          params: {'angle': angle, 'seconds': seconds},
+        ),
+      );
 }

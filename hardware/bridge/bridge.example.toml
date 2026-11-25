@@ -17,6 +17,7 @@ baud = 115200
 mattress = ""
 cradle = ""
 lights = ""
+feeder = ""            # opcional: alimentación (servo del biberón, RF-25)
 
 [tuning]
 sample_interval_s = 10        # cada cuánto se guarda una lectura en la base

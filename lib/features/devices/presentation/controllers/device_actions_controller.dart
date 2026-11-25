@@ -7,7 +7,7 @@ import '../../domain/device.dart';
 import '../../domain/lights_settings.dart';
 import '../../domain/thresholds.dart';
 
-enum DeviceActionDone { lights, thresholds, buzz }
+enum DeviceActionDone { lights, thresholds, buzz, feed }
 
 @immutable
 class DeviceActionState {
@@ -67,6 +67,17 @@ class DeviceActionsController extends Notifier<DeviceActionState> {
     if (_disposed) return;
     state = result.when(
       ok: (_) => const DeviceActionState(done: DeviceActionDone.buzz),
+      err: (failure) => DeviceActionState(failure: failure),
+    );
+  }
+
+  /// Iniciar alimentación: el servo inclina el biberón (RF-25).
+  Future<void> feed(Device feeder) async {
+    state = const DeviceActionState(busy: true);
+    final result = await ref.read(startFeedingProvider)(feeder);
+    if (_disposed) return;
+    state = result.when(
+      ok: (_) => const DeviceActionState(done: DeviceActionDone.feed),
       err: (failure) => DeviceActionState(failure: failure),
     );
   }

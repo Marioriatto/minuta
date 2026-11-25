@@ -16,6 +16,8 @@ log = logging.getLogger("colchon.bridge")
 
 MAX_BUFFERED = 2000
 DROP_STATUSES = {400, 401, 403, 404, 413, 422}  # reintentar no arreglaría nada
+FEED_DEFAULT_ANGLE = 90      # inclinación del biberón si la app no la indica
+FEED_DEFAULT_SECONDS = 5
 
 
 def iso(epoch: float) -> str:
@@ -244,6 +246,8 @@ class Bridge:
                 self.mattress.present = False
             elif name == "cradle" and kind == "buzz":
                 self.link.write(p.cmd_buzz(int(params.get("ms", 500))))
+            elif name == "feeder" and kind == "feed":
+                self._feed(params)
             else:
                 api.ack(cid, "failed", {"error": "unsupported_command"})
                 return
@@ -254,6 +258,19 @@ class Bridge:
                 api.ack(cid, "failed", {"error": "bridge_error"})
             except ApiError:
                 pass
+
+    def _feed(self, params: dict) -> None:
+        """Alimentación (RF-25): el servo inclina el biberón y vuelve solo.
+
+        Se registra `feeding_started` para que aparezca en la actividad de la app.
+        """
+        angle = int(params.get("angle", FEED_DEFAULT_ANGLE))
+        seconds = int(params.get("seconds", FEED_DEFAULT_SECONDS))
+        self.link.write(p.cmd_servo(angle, seconds))
+        now = self.clock()
+        self._queue_event("feeder", DetectedEvent(
+            "feeding_started", "Alimentación iniciada desde la app",
+            {"angle": angle, "seconds": seconds}, now))
 
     def step(self) -> None:
         self.process_serial()

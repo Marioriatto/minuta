@@ -107,6 +107,31 @@ void main() {
       expect(repo.calls.single, 'buzz:c1:1000');
     });
 
+    test('iniciar la alimentación encola el comando y avisa', () async {
+      final repo = FakeDevicesRepository();
+      final c = _container(repo);
+      await c
+          .read(deviceActionsControllerProvider.notifier)
+          .feed(makeDevice(id: 'f1', kind: DeviceKind.feeder));
+      expect(
+        c.read(deviceActionsControllerProvider).done,
+        DeviceActionDone.feed,
+      );
+      expect(repo.calls.single, 'feed:f1:90:5');
+    });
+
+    test('si la alimentación falla el error queda en el estado', () async {
+      final repo = FakeDevicesRepository()..failWith = const NetworkFailure();
+      final c = _container(repo);
+      await c
+          .read(deviceActionsControllerProvider.notifier)
+          .feed(makeDevice(id: 'f1', kind: DeviceKind.feeder));
+      expect(
+        c.read(deviceActionsControllerProvider).failure,
+        isA<NetworkFailure>(),
+      );
+    });
+
     test('mientras un cambio viaja solo se envía el más reciente', () async {
       final repo = FakeDevicesRepository()..gate = Completer<void>();
       final c = _container(repo);

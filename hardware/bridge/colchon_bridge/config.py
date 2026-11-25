@@ -46,7 +46,7 @@ def load_config(path: Path, env: dict[str, str] | None = None) -> Config:
         raise ConfigError("api.base_url debe ser la URL https de tu Edge Function `device`.")
 
     tokens: dict[str, str] = {}
-    for name in ("mattress", "cradle", "lights"):
+    for name in ("mattress", "cradle", "lights", "feeder"):
         token = env.get(f"COLCHON_TOKEN_{name.upper()}") or str(raw.get("devices", {}).get(name, ""))
         token = token.strip()
         if token:

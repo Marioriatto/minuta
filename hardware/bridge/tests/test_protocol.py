@@ -28,3 +28,9 @@ def test_commands_are_clamped():
     assert p.cmd_light(False, 40, 60) == "LIGHT,0,40,60"
     assert p.cmd_buzz(99999) == "BUZ,5000"
     assert p.cmd_buzz(0) == "BUZ,1"
+
+
+def test_servo_command_is_clamped():
+    assert p.cmd_servo(90, 5) == "SERVO,90,5"
+    assert p.cmd_servo(400, 99) == "SERVO,180,30"
+    assert p.cmd_servo(-10, 0) == "SERVO,0,1"

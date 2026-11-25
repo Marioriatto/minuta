@@ -2,6 +2,7 @@ import 'package:colchon_minuta/core/errors/app_failure.dart';
 import 'package:colchon_minuta/core/errors/result.dart';
 import 'package:colchon_minuta/features/devices/domain/device.dart';
 import 'package:colchon_minuta/features/devices/domain/devices_use_cases.dart';
+import 'package:colchon_minuta/features/devices/domain/feeder_settings.dart';
 import 'package:colchon_minuta/features/devices/domain/lights_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -31,6 +32,53 @@ void main() {
 
       expect(failureOf(await buzz(cradle)), isNull);
       expect(repo.calls, ['buzz:c1:1000']);
+    });
+  });
+
+  group('StartFeeding', () {
+    Object? failureOf(Result<void> r) => r.when(ok: (_) => null, err: (f) => f);
+
+    test('solo el módulo de alimentación puede iniciar', () async {
+      final repo = FakeDevicesRepository();
+      final cradle = makeDevice(kind: DeviceKind.cradle);
+      expect(
+        failureOf(await StartFeeding(repo)(cradle)),
+        isA<ValidationFailure>(),
+      );
+      expect(repo.calls, isEmpty);
+    });
+
+    test('usa el ángulo y la duración de la configuración', () async {
+      final repo = FakeDevicesRepository();
+      final feeder = makeDevice(
+        id: 'f1',
+        kind: DeviceKind.feeder,
+        config: {'angle': 120, 'seconds': 8},
+      );
+      expect(failureOf(await StartFeeding(repo)(feeder)), isNull);
+      expect(repo.calls, ['feed:f1:120:8']);
+    });
+
+    test('sin configuración usa los valores de fábrica', () async {
+      final repo = FakeDevicesRepository();
+      await StartFeeding(repo)(makeDevice(id: 'f1', kind: DeviceKind.feeder));
+      expect(repo.calls, ['feed:f1:90:5']);
+    });
+  });
+
+  group('FeederSettings', () {
+    test('valores fuera de rango o con otro tipo vuelven al de fábrica', () {
+      final s = FeederSettings.fromConfig({'angle': 500, 'seconds': 'x'});
+      expect(s.angle, FeederRules.defaultAngle);
+      expect(s.seconds, FeederRules.defaultSeconds);
+    });
+
+    test('acepta los límites y números con decimales', () {
+      final s = FeederSettings.fromConfig({'angle': 180, 'seconds': 1.0});
+      expect(s.angle, 180);
+      expect(s.seconds, 1);
+      expect(FeederRules.isValidAngle(FeederRules.minAngle - 1), isFalse);
+      expect(FeederRules.isValidSeconds(FeederRules.maxSeconds + 1), isFalse);
     });
   });
 

@@ -10,14 +10,21 @@ Sensores/LED/buzzer ── Arduino UNO ──USB (serie 115200)── PC ── 
 fuera del alcance del prototipo). Si el script se detiene o la PC se apaga, la cuna aparece
 desconectada en la app (`last_seen_at` deja de avanzar). Voz en tiempo real (RF-19): aplazada.
 
-## 1. Conexiones del Arduino UNO
+## 1. Conexiones del Arduino UNO (`colchon_uno.ino` v0.3.0)
 | Pieza | Pin |
 |---|---|
-| HX711 | DT → D2, SCK → D3, VCC → 5 V, GND |
-| AHT20 (I2C) | SDA → A4, SCL → A5, VCC 5 V (módulo con regulador) o 3,3 V (chip desnudo), GND |
-| 4 LED de luces | D9, D10, D11 y D6, cada uno con 220 Ω hacia el LED y GND (todos con PWM: brillo y patrón giratorio) |
+| HX711 | DT → D2, SCK → **A1**, VCC → 5 V, GND |
+| DHT22 (por defecto, `USE_DHT22 1`) | DATA → D7, VCC → 5 V, GND; 10 kΩ entre DATA y 5 V si es el sensor suelto de 4 patas |
+| AHT20 (I2C, con `USE_DHT22 0`) | SDA → A4, SCL → A5, VCC 5 V (módulo con regulador) o 3,3 V (chip desnudo), GND |
+| 4 LED de luces | **D3, D5, D6 y D11**, cada uno con 220 Ω hacia el LED y GND (todos con PWM: brillo y patrón giratorio) |
 | Buzzer activo | D8 → buzzer → GND (si pide más de 20 mA, usa un 2N2222 y 1 kΩ) |
-| Botón 1 / 2 (4 patas) | D4 / D5 y GND, con `INPUT_PULLUP` (pata de un lado a D, la del lado opuesto a GND) |
+| Botón 1 / 2 (4 patas) | D4 / **A0** y GND, con `INPUT_PULLUP` (pata de un lado al pin, la del lado opuesto a GND) |
+| Servo MG996R (alimentación) | señal → **D12**; rojo → +5 V de una **fuente aparte de 2 A**; marrón → GND de esa fuente **unido al GND del Arduino**; capacitor de 470–1000 µF entre +5 V y GND de la fuente |
+
+**Por qué cambiaron los pines en la v0.3.0:** la librería `Servo` usa el Timer1 del UNO y anula el PWM de
+D9 y D10, que era donde iban dos LED. Los LED pasan a D3/D5/D6/D11 (Timer0 y Timer2); para liberar D3 y D5,
+el SCK del HX711 va a A1 y el botón 2 a A0. Nunca alimentes el servo desde el pin de 5 V del Arduino: al
+arrancar puede pedir ~2,5 A y reiniciar la placa.
 
 Botón de 4 patas: las patas del mismo lado están unidas entre sí; conecta en diagonal para no
 quedar siempre cerrado. Todo a 5 V por USB; nada de red eléctrica cerca del bebé. No es un
@@ -34,10 +41,10 @@ Se usa CSV y no JSON porque el UNO solo tiene 2 KB de RAM.
 | `B,<1\|2>` | Botón pulsado |
 | `K,<CMD>` | Comando ejecutado |
 | `X,<crudo>` | Respuesta a `RAW` (para calibrar) |
-| `E,<código>` | Error (`aht20_not_found`, `unknown_command`, `cal_invalid`, `line_too_long`) |
+| `E,<código>` | Error (`aht20_not_found`, `dht22_read_failed`, `hx711_not_found`, `unknown_command`, `cal_invalid`, `servo_invalid`, `line_too_long`) |
 
 **PC → Arduino**
-`LIGHT,<0|1>,<brillo 0-100>,<velocidad 0-100>` · `BUZ,<ms 1-5000>` · `TARE` · `RAW` · `CAL,<factor>` (queda en la EEPROM) · `PING`
+`LIGHT,<0|1>,<brillo 0-100>,<velocidad 0-100>` · `BUZ,<ms 1-5000>` · `SERVO,<ángulo 0-180>,<segundos 1-30>` (inclina el biberón, espera y vuelve solo a 0°) · `TARE` · `RAW` · `CAL,<factor>` (queda en la EEPROM) · `PING`
 
 ## 3. Qué hace el puente (`hardware/bridge`)
 - Reparte las lecturas en **módulos lógicos**, cada uno con su token: `mattress` (peso y eventos del colchón),
@@ -49,7 +56,9 @@ Se usa CSV y no JSON porque el UNO solo tiene 2 KB de RAM.
   RF-12); así la alerta tiene un bebé al que atribuirse.
 - La temperatura y la humedad fuera de rango las evalúa el **trigger de la base** con los umbrales de
   `devices.config.thresholds`; el puente no decide umbrales.
-- Consulta `device_poll` cada 3 s: ejecuta los comandos `tare` (mattress) y `buzz` (cradle, `params.ms`),
+- Consulta `device_poll` cada 3 s: ejecuta los comandos `tare` (mattress), `buzz` (cradle, `params.ms`) y
+  `feed` (feeder, `params.angle` y `params.seconds`; por defecto 90° y 5 s → `SERVO`, y sube el evento
+  `feeding_started`),
   y aplica la configuración de `lights` (`on`, `brightness`, `speed`) cada vez que cambia el estado efectivo.
   El temporizador (RF-22) se evalúa con la hora del **servidor** (`server_time` de `device_poll` contra
   `config.ends_at`); además el job `cm-expire-lights` marca las luces como apagadas en la base cada minuto. Cualquier otro comando se
@@ -66,8 +75,10 @@ Se usa CSV y no JSON porque el UNO solo tiene 2 KB de RAM.
    select * from public.provision_device('mattress', 'SN-PROTO-MATTRESS');
    select * from public.provision_device('cradle',   'SN-PROTO-CRADLE');
    select * from public.provision_device('lights',   'SN-PROTO-LIGHTS');  -- opcional
+   select * from public.provision_device('feeder',   'SN-PROTO-FEEDER');  -- opcional (requiere la migración feeder_servo)
    ```
-4. **Arduino:** instala las librerías `HX711` (Bogdan Necula) y `Adafruit AHTX0`; abre
+4. **Arduino:** instala las librerías `HX711` (Bogdan Necula), `Servo` y, según el sensor,
+   `DHT sensor library` (DHT22, por defecto) o `Adafruit AHTX0` (cambia `USE_DHT22` a 0); abre
    `hardware/arduino/colchon_uno/colchon_uno.ino`, elige "Arduino Uno" y súbelo. Con el colchón vacío al encender.
 5. **Puente:** `cd hardware/bridge`, `python -m venv .venv`, activa el entorno, `pip install -r requirements.txt`,
    copia `bridge.example.toml` a `bridge.toml` y pon URL, puerto COM y tokens (o variables

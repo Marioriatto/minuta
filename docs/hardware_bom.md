@@ -1,5 +1,24 @@
 # Hardware de bajo costo — Colchón Minuta (prototipo)
 
+## 0. Alcance simplificado (decisión del 25-nov-2026) — esto es lo que se compra
+
+Todo cuelga de **un Arduino UNO por USB** (`colchon_uno.ino` v0.3.0) y del puente de Python en la PC.
+La cuna (DHT22, buzzer, 4 LED, 2 botones) ya está armada; ver `hardware_cuna.md`.
+
+| Módulo | Componentes | Requisitos |
+|---|---|---|
+| **Colchón** | 1 módulo **HX711** + 4 **celdas de carga de 10 kg** *half-bridge* (3 cables) + 2 tablas rígidas (MDF 9–12 mm) del tamaño de la base, con una celda en cada esquina | RF-11 |
+| **Alimentación** | 1 **servo MG996R** (engranaje metálico, ~10 kg·cm; el SG90 no aguanta un biberón lleno) + **fuente de 5 V / 2 A** solo para el servo + capacitor de **470–1000 µF** + soporte o abrazadera para el biberón | RF-25 |
+| **Habitación** | Nada: se usa la **cámara de la computadora** desde el puente (entrega siguiente) | RF-32 |
+
+Conexiones (pines nuevos por el servo): `docs/hardware_protocolo.md` §1.
+
+**Fuera de alcance por decisión del equipo:** temperatura y cantidad del biberón (RF-23, RF-24), sensor de
+puerta y su grado de apertura (RF-31), detección de movimiento en la habitación (HAB-001) y todo el juguete
+(RF-27 a RF-30). Las secciones de abajo se conservan como investigación por si se retoman.
+
+---
+
 Fecha de la investigación: 19-nov-2026.
 
 > **Sobre los precios:** son orientativos, en USD, tomados de tiendas de otros países

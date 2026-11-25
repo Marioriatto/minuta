@@ -133,6 +133,37 @@ def test_commands_are_executed_and_acked():
     assert (9, "done", None) in mattress.acks
 
 
+def test_feed_moves_servo_acks_and_logs_feeding_started():
+    feeder = FakeApi({"commands": [
+        {"id": 11, "command": "feed", "params": {"angle": 120, "seconds": 8}},
+        {"id": 12, "command": "feed", "params": {}}], "detection": None})
+    b, link, clock, apis = make(mattress=FakeApi(), cradle=FakeApi(), feeder=feeder)
+    b.poll(force=True)
+    assert link.written == ["SERVO,120,8", "SERVO,90,5"]   # el segundo usa los valores por defecto
+    assert [a[:2] for a in feeder.acks] == [(11, "done"), (12, "done")]
+    events = list(b.outbox["feeder"].events)
+    assert [e["type"] for e in events] == ["feeding_started", "feeding_started"]
+    assert events[0]["payload"] == {"angle": 120, "seconds": 8}
+    assert b._urgent                                        # sube sin esperar el lote
+
+
+def test_feed_is_only_for_the_feeder():
+    cradle = FakeApi({"commands": [{"id": 13, "command": "feed", "params": {}}], "detection": None})
+    b, link, clock, apis = make(mattress=FakeApi(), cradle=cradle)
+    b.poll(force=True)
+    assert link.written == []
+    assert cradle.acks[0][:2] == (13, "failed")
+
+
+def test_feed_with_bad_params_fails_cleanly():
+    feeder = FakeApi({"commands": [{"id": 14, "command": "feed", "params": {"angle": "mucho"}}],
+                      "detection": None})
+    b, link, clock, apis = make(mattress=FakeApi(), cradle=FakeApi(), feeder=feeder)
+    b.poll(force=True)
+    assert link.written == []
+    assert feeder.acks[0][:2] == (14, "failed")
+
+
 def _lights(cfg, server_time="2026-11-19T19:00:00+00:00"):
     return FakeApi({"commands": [], "detection": None, "config": cfg, "server_time": server_time})
 

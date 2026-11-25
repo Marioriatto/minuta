@@ -40,8 +40,12 @@
 | Diseño: "con el sistema visual actual" | No hay diseño Figma aportado; reutilizar tema existente. |
 | Luces = 4 LED en pines PWM | Permite brillo y patrón giratorio (RF-20/21) con un UNO. |
 | Alcance de la entrega de hoy: vincular + luces + cuna | Es lo que cabe en un sprint corto y se puede probar de punta a punta. |
+| **Ampliaciones simplificadas** (2026-11-25): colchón = solo balanza; alimentación = **un servo** que inclina el biberón; habitación = **cámara de la PC** | Decisión del usuario: lo mínimo que se pueda demostrar con un UNO y el puente. |
+| Alimentación: botón "Iniciar alimentación" → inclina N° durante N s y vuelve | Ángulo/duración de `devices.config` (fábrica 90° / 5 s). Sin horario. |
+| Habitación: foto bajo demanda con botón en la app | Sin sensor de puerta; el puente toma la foto con OpenCV. |
+| Movimiento solo en el colchón | La detección de movimiento de habitación y juguete no se implementa. |
 
-**Fuera de alcance por ahora:** alimentación, juguete, puerta/cámara, voz (RF-19), vaciado de `storage_cleanup`, exportación `.xlsx`.
+**Fuera de alcance por ahora:** temperatura y cantidad del biberón (RF-23, RF-24), recordatorios de alimentación (RF-26), sensor de puerta (RF-31), movimiento de habitación (HAB-001), juguete (RF-27–30), voz (RF-19), vaciado de `storage_cleanup`, exportación `.xlsx`.
 
 ## 3. Stack
 
@@ -52,7 +56,7 @@
 | Navegación | go_router **14.8.1** | Rutas anidadas bajo `accessories` |
 | Backend | Supabase (Postgres, RLS, Realtime, pg_cron, Edge Functions en Deno) | `supabase_flutter` con `publishableKey` |
 | i18n | `gen-l10n` con `lib/l10n/app_es.arb` | ~190 claves; **solo añadir claves**, no renombrar |
-| Firmware | Arduino UNO (C++), v0.2.0 | Protocolo serie CSV |
+| Firmware | Arduino UNO (C++), `colchon_uno.ino` **v0.3.0** | Protocolo serie CSV; DHT22 o AHT20 con `USE_DHT22`; librerías HX711, Servo, DHT/AHTX0 |
 | Puente | Python ≥ 3.11 (`tomllib`) | Tests con pytest |
 | Errores | `Result<T>` + `AppFailure` (sealed) + `runCatching` | Mapeo en `failure_mapper.dart` |
 
@@ -70,7 +74,7 @@ colchon_minuta/
 │  ├─ arduino/colchon_uno/colchon_uno.ino
 │  └─ bridge/                    # puente Python (COM → Supabase)
 │     ├─ colchon_bridge/{__main__,api,bridge,calibrate,config,links,logic,protocol}.py
-│     ├─ tests/                  # 30 tests
+│     ├─ tests/                  # 40 tests
 │     ├─ bridge.example.toml     # plantilla (sí va a git)
 │     └─ bridge.toml             # real, CON tokens (ignorado por git)
 ├─ supabase/
@@ -111,27 +115,30 @@ Arduino UNO ──USB/COM (CSV, 115200)──► Puente Python ──HTTPS──
 - **Un token por módulo lógico** (`mattress`, `cradle`, `lights`): aísla y permite revocar por separado.
 - **Poll cada 3 s** en vez de push al dispositivo: el puente está detrás de NAT y es el mecanismo más simple.
 
-### Hardware (pines)
+### Hardware (pines, `colchon_uno.ino` v0.3.0)
 | Elemento | Pin |
 |---|---|
-| HX711 DT / SCK | D2 / D3 |
-| AHT20 (I2C) | A4 (SDA) / A5 (SCL) |
-| 4 LED PWM (220 Ω) | D9, D10, D11, D6 |
+| HX711 DT / SCK | D2 / **A1** |
+| DHT22 (por defecto) | D7 |
+| AHT20 (I2C, con `USE_DHT22 0`) | A4 (SDA) / A5 (SCL) |
+| 4 LED PWM (220 Ω) | **D3, D5, D6, D11** |
 | Buzzer activo | D8 |
-| Botones (INPUT_PULLUP) | D4, D5 |
+| Botones (INPUT_PULLUP) | D4, **A0** |
+| Servo MG996R (alimentación) | **D12**, con fuente de 5 V / 2 A aparte y GND común |
 
-Sketches: `colchon_uno.ino` (todo, v0.2.1: ya no se cuelga sin HX711) y `cuna_uno.ino` (cuna sin balanza, sensor **DHT22 en D7** porque la tienda no tenía AHT20; ver `docs/hardware_cuna.md`). Ambos compilan para UNO con el `arduino-cli` del IDE.
-Librerías: HX711 (Bogdan Necula), Adafruit AHTX0 (+ BusIO). Calibración del factor de escala en EEPROM.
+Por qué cambiaron en la v0.3.0: la librería `Servo` usa el Timer1 y anula el PWM de D9/D10 (donde iban dos LED).
+Sketches: `colchon_uno.ino` (todo: balanza, DHT22/AHT20, luces, buzzer, servo; v0.3.0) y `cuna_uno.ino` (cuna sin balanza ni servo, DHT22 en D7, pines viejos; ver `docs/hardware_cuna.md`). Ambos compilan para UNO con el `arduino-cli` del IDE (`C:\Program Files\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe`); `colchon_uno` compilado en las dos variantes de sensor el 2026-11-25.
+Librerías: HX711 (Bogdan Necula), Servo, DHT sensor library (o Adafruit AHTX0 + BusIO). Calibración del factor de escala en EEPROM.
 **Limitación conocida:** leer el peso bloquea ~0,3–0,5 s cada 2 s, así que el patrón de luces hace una pausa breve.
 
 ### Protocolo serie (resumen; detalle en `docs/hardware_protocolo.md`)
 - Arduino → PC: `H,<fw>` (hello), `R,<kg>,<°C>,<%>` (lectura cada 2 s), `B,<n>` (botón), `K,<cmd>` (ack), `E,<código>` (error), `X,<raw>` (calibración).
-- PC → Arduino: `LIGHT,<0|1>,<brillo 0-100>,<velocidad 0-100>`, `BUZ,<ms>`, `TARE`, `RAW`, `CAL,<factor>`, `PING`.
+- PC → Arduino: `LIGHT,<0|1>,<brillo 0-100>,<velocidad 0-100>`, `BUZ,<ms>`, `SERVO,<ángulo 0-180>,<s 1-30>`, `TARE`, `RAW`, `CAL,<factor>`, `PING`.
 
 ### Lógica del puente
 - RNF-01: lo urgente (eventos y cruces de umbral) sube al instante; el resto, cada **2 s** si hay algo nuevo; poll cada **3 s**. Lecturas guardadas cada 10 s (`sample_interval_s`). Reintentos y buffer de **2000** lecturas.
 - Eventos `presence` / `movement` / `absence`; ausencia y movimiento solo con **periodo de detección abierto**.
-- Comandos de nube: `tare` (colchón), `buzz` (cuna). La app encola `buzz` insertando en `commands` (RLS + trigger `commands_enforce_refs` validan dueño); botón "Hacer sonar la cuna".
+- Comandos de nube: `tare` (colchón), `buzz` (cuna), `feed` (alimentación: `params.angle`/`params.seconds` → `SERVO`, y evento `feeding_started`). La app encola `buzz` y `feed` insertando en `commands` (RLS + trigger `commands_enforce_refs` validan dueño); botones "Hacer sonar la cuna" e "Iniciar alimentación". El token `feeder` en `bridge.toml` es opcional.
 - Luces: estado efectivo = `config` + `ends_at` comparado con `server_time` (el reloj del servidor manda, no el de la PC).
 - Tras un `Hello` (reinicio del Arduino) se reenvía el estado de luces.
 
@@ -167,6 +174,7 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 
 ### Migraciones
 - Aplicadas en producción: `lights_cradle`, `lights_keep_timer` (una sola sobrecarga de `set_lights`), `baby_weight_from_mattress` (`babies.weight` nullable + `weigh_baby` + trigger `guard_baby_weight`), `push_alerts`, `detection_rpc`, `drop_legacy_detection_overloads` y `close_expired_detections` (job `cm-close-detections`: registra `detection_ended` al vencer un periodo; verificado con `list_migrations` el 2026-11-21).
+- Escrita y **sin aplicar**: `20261125000000_feeder_servo.sql` (tipo de módulo `feeder` y evento `feeding_started`; idempotente). Después: `provision_device('feeder', 'SN-PROTO-FEEDER')`.
 - `revoke_devices_update`: aplicada el 2026-11-21 **a mano en el SQL Editor**, así que **no aparece** en `list_migrations` (el historial de migraciones no la registra).
 - Ojo: en producción el dueño de `babies` es **`owner_id`** (no `parent_id` como dice `docs/fase2_contrato.md`).
 - **Foto del esquema** de producción: `supabase/schema/produccion_2026-11-21.sql` (`pg_dump --schema-only --schema=public`, sin datos). Es **referencia**, no una migración: ya incluye todas las migraciones de arriba. Para regenerarla: `pg_dump "<cadena Session pooler sin contraseña>" --schema-only --schema=public --no-owner -f supabase/schema/produccion_<fecha>.sql` (host `aws-0-us-east-1.pooler.supabase.com`; la conexión directa `db.<ref>.supabase.co` es solo IPv6). La migración inicial original (`init.sql`) no se recuperó.
@@ -177,7 +185,8 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 - **Datos**: `DeviceMapper`, `DevicesRemoteSource` (select, stream Realtime, RPCs), `DevicesRepositoryImpl`.
 - **Estado**: `DevicesNotifier` (carga inicial + suscripción Realtime + upsert), `deviceByIdProvider` (family), `nowProvider` (tick cada 10 s para recalcular "en línea").
 - **Controladores**: `ClaimDeviceController`; `DeviceActionsController` con cola **"el último gana"** para el slider de luces (evita saturar el RPC).
-- **Rutas**: `accessories` → `claim`, `lights/:id`, `cradle/:id`.
+- **Rutas**: `accessories` → `claim`, `lights/:id`, `cradle/:id`, `mattress/:id`, `feeder/:id`.
+- **Alimentación**: `FeederSettings`/`FeederRules` (ángulo 10–180°, 1–30 s; fábrica 90°/5 s), caso de uso `StartFeeding`, `DeviceActionsController.feed`, `features/feeder/presentation/feeder_page.dart`.
 - **Errores**: `InvalidDeviceCodeFailure` y `NotFoundFailure` mapeados desde `PostgrestException` y traducidos en `failure_l10n.dart`.
 
 ## 8. Estado actual y verificación
@@ -186,8 +195,9 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 |---|---|
 | Migraciones + Edge Function | Aplicadas/desplegadas; función `device` **funcionando** (2026-11-25) |
 | RF-12 periodo de detección | **Verificado en el teléfono** el 2026-11-25 con `docs/prueba_rf12.md` (iniciar/detener, movimiento, ausencia, fin automático) |
-| Firmware y puente | Escritos; 30 tests Python pasando en mi entorno; **sin probar con hardware** |
-| Flutter (devices/lights/cradle) | `flutter analyze` sin avisos y `flutter test` 215/215 el 2026-11-21 (Flutter con Dart 3.13.5); **sin probar en el teléfono** |
+| Firmware y puente | Firmware v0.3.0 compila (DHT22 y AHT20); 40/40 tests Python el 2026-11-25; **sin probar con hardware** |
+| Flutter (devices/lights/cradle/feeder) | `flutter analyze` sin avisos y `flutter test` 223/223 el 2026-11-25 (Flutter con Dart 3.13.5) |
+| Alimentación (RF-25) | Código listo el 2026-11-25; **falta** aplicar `feeder_servo`, crear el módulo y probar con el servo |
 | Fase 2 (perfiles de bebé) | **Validada por el usuario** el 2026-11-25 |
 | Push (RF-03) | **Verificado de punta a punta** el 2026-11-19: puente `--simulate alarm` → alerta `temperature_high` de la cuna → función `push` (`sent:1`) → notificación recibida en el teléfono |
 
@@ -214,11 +224,12 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 | RF-11 peso del bebé medido por el colchón | `WeighBaby`, menú "Pesar ahora" en `babies_page.dart`, `weigh_baby` |
 | Login con Google | `signInWithOAuth` ya implementado; se activa con `SOCIAL_LOGIN=true` + proveedor en Supabase |
 | Ingesta de sensores | Puente + Edge Function `device` + `device_ingest` |
+| RF-25 / APP-006 iniciar alimentación (servo) | `feeder_page.dart`, `StartFeeding`, comando `feed`, `Bridge._feed`, `SERVO` en firmware, migración `feeder_servo` |
 | Seguridad / secretos | Token por módulo, RLS, `bridge.toml` ignorado |
 
 ## 10. Pendiente y riesgos
 
-**Siguiente:** elegir la próxima historia del backlog (Jira CM); activar *leaked password protection* en Supabase; probar con el hardware real (sin `--simulate`); Figma si se aportan diseños.
+**Siguiente:** aplicar `feeder_servo` y probar la alimentación con el servo; entrega de **habitación** (foto con la cámara de la PC, RF-32); probar con el hardware real (sin `--simulate`); confirmar *leaked password protection* (solo plan Pro); Figma si se aportan diseños.
 
 **Backlog:** en Jira, proyecto **CM** (10 épicas, 32 historias, 75 subtareas, 139 puntos). Detalle y mapeo en `docs/backlog.md`.
 

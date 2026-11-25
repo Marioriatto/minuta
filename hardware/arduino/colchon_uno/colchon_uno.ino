@@ -1,45 +1,77 @@
 /*
   Colchón Minuta — prototipo con Arduino UNO (USB hacia la PC).
-  Mide peso (HX711), temperatura y humedad (AHT20); maneja un LED con brillo,
-  un buzzer y dos botones. No habla con Internet: el puente de Python
-  (hardware/bridge) lee este puerto serie. Protocolo: docs/hardware_protocolo.md
+  Colchón (peso, HX711), cuna (temperatura y humedad: DHT22 o AHT20), luces
+  (4 LED con brillo), buzzer, dos botones y alimentación (servo que inclina el
+  biberón, RF-25). No habla con Internet: el puente de Python (hardware/bridge)
+  lee este puerto serie. Protocolo: docs/hardware_protocolo.md
 
-  Librerías (Administrar bibliotecas): "HX711" de Bogdan Necula,
-  "Adafruit AHTX0" (instala también Adafruit BusIO).
+  Librerías (Administrar bibliotecas): "HX711" de Bogdan Necula, "Servo"
+  (viene con el IDE) y, según el sensor elegido abajo:
+    DHT22 -> "DHT sensor library" de Adafruit (+ Adafruit Unified Sensor)
+    AHT20 -> "Adafruit AHTX0" (+ Adafruit BusIO)
 
-  Conexiones (todo a 5 V del USB):
-    HX711   DT -> D2, SCK -> D3, VCC -> 5V, GND -> GND
+  Conexiones (v0.3.0: pines cambiados para el servo; ver docs/hardware_bom.md):
+    HX711   DT -> D2, SCK -> A1, VCC -> 5V, GND -> GND
+    DHT22   DATA -> D7, VCC -> 5V, GND  (10 kΩ entre DATA y 5V si es el sensor suelto)
     AHT20   SDA -> A4, SCL -> A5, VCC -> 5V (o 3,3V según tu módulo), GND
-    LED x4  D9, D10, D11, D6 -> 220 ohm -> LED -> GND   (PWM: brillo + patron giratorio)
+    LED x4  D3, D5, D6, D11 -> 220 ohm -> LED -> GND   (PWM: brillo + patrón giratorio)
     Buzzer  D8 -> buzzer ACTIVO -> GND
-    Botón 1 D4 y GND (INPUT_PULLUP);  Botón 2 D5 y GND
-  Si el buzzer toma más de 20 mA, usa un transistor 2N2222 + resistencia de 1 kΩ.
+    Botón 1 D4 y GND (INPUT_PULLUP);  Botón 2 A0 y GND
+    Servo   señal (naranja) -> D12; rojo -> +5V de una FUENTE APARTE (2 A);
+            marrón -> GND de esa fuente UNIDO al GND del Arduino.
+            Capacitor de 470-1000 µF entre +5V y GND de la fuente del servo.
+  La librería Servo usa el Timer1 y anula el PWM de D9/D10: por eso los LED ya
+  no van ahí. Si el buzzer toma más de 20 mA, usa un 2N2222 + 1 kΩ.
 */
-#include <Wire.h>
+// Sensor de ambiente: 1 = DHT22 (en D7), 0 = AHT20 (I2C).
+#ifndef USE_DHT22
+#define USE_DHT22 1
+#endif
+
 #include <EEPROM.h>
 #include <HX711.h>
+#include <Servo.h>
+#if USE_DHT22
+#include <DHT.h>
+#else
+#include <Wire.h>
 #include <Adafruit_AHTX0.h>
+#endif
 
-const char FW_VERSION[] = "0.2.1";
+const char FW_VERSION[] = "0.3.0";
 const long BAUD = 115200;
 
-const uint8_t PIN_HX_DT = 2, PIN_HX_SCK = 3;
-const uint8_t PIN_LEDS[4] = {9, 10, 11, 6};  // todos con PWM
+const uint8_t PIN_HX_DT = 2, PIN_HX_SCK = A1;
+const uint8_t PIN_LEDS[4] = {3, 5, 6, 11};  // PWM de Timer0/Timer2 (no D9/D10)
 const uint8_t PIN_BUZZER = 8;
-const uint8_t PIN_BTN[2] = {4, 5};
+const uint8_t PIN_BTN[2] = {4, A0};
+const uint8_t PIN_DHT = 7;
+const uint8_t PIN_SERVO = 12;
 
 const unsigned long SAMPLE_EVERY_MS = 2000;
 const unsigned long DEBOUNCE_MS = 40;
 const unsigned int BUZZ_MAX_MS = 5000;
+
+// Servo del biberón (RF-25): reposo en 0°, inclina hasta SERVO_MAX_ANGLE.
+const uint8_t SERVO_REST_ANGLE = 0;
+const uint8_t SERVO_MAX_ANGLE = 180;
+const uint8_t SERVO_MAX_SECONDS = 30;
 
 // EEPROM: [0] marca, [1..4] factor de escala (float).
 const int EE_MAGIC_ADDR = 0, EE_SCALE_ADDR = 1;
 const uint8_t EE_MAGIC = 0xA7;
 
 HX711 scale;
+#if USE_DHT22
+DHT dht(PIN_DHT, DHT22);
+uint8_t dhtFailures = 0;  // lecturas fallidas seguidas (para avisar una vez)
+#else
 Adafruit_AHTX0 aht;
 bool ahtOk = false;
+#endif
 bool hxOk = false;  // false si el HX711 no responde (p. ej. placa sin balanza)
+Servo feeder;
+unsigned long servoReturnAt = 0;  // 0 = el biberón está en reposo
 
 char lineBuf[48];
 uint8_t lineLen = 0;
@@ -98,6 +130,17 @@ void sendHello() {
 void sendSample() {
   float weight = NAN, temp = NAN, hum = NAN;
   if (hxOk && scale.wait_ready_timeout(300)) weight = scale.get_units(5);  // kg tras calibrar
+#if USE_DHT22
+  hum = dht.readHumidity();
+  temp = dht.readTemperature();  // °C; NAN si no responde
+  if (isnan(temp) || isnan(hum)) {
+    temp = NAN;
+    hum = NAN;
+    if (dhtFailures < 255 && ++dhtFailures == 3) Serial.println(F("E,dht22_read_failed"));
+  } else {
+    dhtFailures = 0;
+  }
+#else
   if (ahtOk) {
     sensors_event_t h, t;
     if (aht.getEvent(&h, &t)) {
@@ -105,6 +148,7 @@ void sendSample() {
       hum = h.relative_humidity;
     }
   }
+#endif
   Serial.print(F("R,"));
   Serial.print(weight, 3);
   Serial.print(',');
@@ -137,6 +181,20 @@ void handleCommand(char *line) {
     digitalWrite(PIN_BUZZER, HIGH);
     buzzUntil = millis() + ms;
     Serial.println(F("K,BUZ"));
+  } else if (!strcmp(line, "SERVO")) {
+    // SERVO,<ángulo 0-180>,<segundos 1-30>: inclina el biberón, espera y vuelve
+    // solo a reposo (sin bloquear el loop).
+    char *s = arg ? strchr(arg, ',') : NULL;
+    if (!s) {
+      Serial.println(F("E,servo_invalid"));
+    } else {
+      *s = '\0';
+      int angle = constrain(atoi(arg), 0, SERVO_MAX_ANGLE);
+      unsigned long secs = constrain(atoi(s + 1), 1, SERVO_MAX_SECONDS);
+      feeder.write(angle);
+      servoReturnAt = millis() + secs * 1000UL;
+      Serial.println(F("K,SERVO"));
+    }
   } else if (!hxOk && (!strcmp(line, "TARE") || !strcmp(line, "RAW") ||
                        !strcmp(line, "CAL"))) {
     // Sin HX711, tare/get_value esperarían para siempre: se responde error.
@@ -208,6 +266,8 @@ void setup() {
   pinMode(PIN_BUZZER, OUTPUT);
   digitalWrite(PIN_BUZZER, LOW);
   for (uint8_t i = 0; i < 2; i++) pinMode(PIN_BTN[i], INPUT_PULLUP);
+  feeder.attach(PIN_SERVO);
+  feeder.write(SERVO_REST_ANGLE);
 
   scale.begin(PIN_HX_DT, PIN_HX_SCK);
   scale.set_scale(loadScale());
@@ -216,10 +276,16 @@ void setup() {
   hxOk = scale.wait_ready_timeout(1000);
   if (hxOk) scale.tare(10);  // el colchón debe estar vacío al encender
 
+#if USE_DHT22
+  dht.begin();
+#else
   ahtOk = aht.begin();
+#endif
   sendHello();
   if (!hxOk) Serial.println(F("E,hx711_not_found"));
+#if !USE_DHT22
   if (!ahtOk) Serial.println(F("E,aht20_not_found"));
+#endif
 }
 
 void loop() {
@@ -229,6 +295,10 @@ void loop() {
   if (buzzUntil && (long)(millis() - buzzUntil) >= 0) {
     digitalWrite(PIN_BUZZER, LOW);
     buzzUntil = 0;
+  }
+  if (servoReturnAt && (long)(millis() - servoReturnAt) >= 0) {
+    feeder.write(SERVO_REST_ANGLE);  // fin de la alimentación: biberón a reposo
+    servoReturnAt = 0;
   }
   if (millis() - lastSample >= SAMPLE_EVERY_MS) {
     lastSample = millis();

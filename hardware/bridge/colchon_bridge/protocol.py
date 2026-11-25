@@ -77,6 +77,17 @@ def cmd_buzz(ms: int) -> str:
     return f"BUZ,{max(1, min(5000, int(ms)))}"
 
 
+SERVO_MAX_ANGLE = 180
+SERVO_MAX_SECONDS = 30
+
+
+def cmd_servo(angle: int, seconds: int) -> str:
+    """Inclina el biberón `angle` grados durante `seconds` s y vuelve a reposo (RF-25)."""
+    angle = max(0, min(SERVO_MAX_ANGLE, int(angle)))
+    seconds = max(1, min(SERVO_MAX_SECONDS, int(seconds)))
+    return f"SERVO,{angle},{seconds}"
+
+
 def cmd_cal(factor: float) -> str:
     return f"CAL,{factor:.4f}"
 

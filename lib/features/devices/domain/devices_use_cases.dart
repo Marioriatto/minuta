@@ -3,6 +3,7 @@ import '../../../core/errors/result.dart';
 import 'device.dart';
 import 'device_code.dart';
 import 'devices_repository.dart';
+import 'feeder_settings.dart';
 import 'lights_settings.dart';
 import 'thresholds.dart';
 
@@ -59,6 +60,25 @@ class BuzzCradle {
       return Future.value(const Err(ValidationFailure()));
     }
     return _repo.buzz(deviceId: device.id, milliseconds: milliseconds);
+  }
+}
+
+/// Iniciar alimentación (RF-25, APP-006): solo para el módulo de alimentación,
+/// con el ángulo y la duración de su configuración.
+class StartFeeding {
+  const StartFeeding(this._repo);
+  final DevicesRepository _repo;
+
+  Future<Result<void>> call(Device device) {
+    if (device.kind != DeviceKind.feeder) {
+      return Future.value(const Err(ValidationFailure()));
+    }
+    final settings = FeederSettings.fromConfig(device.config);
+    return _repo.feed(
+      deviceId: device.id,
+      angle: settings.angle,
+      seconds: settings.seconds,
+    );
   }
 }
 

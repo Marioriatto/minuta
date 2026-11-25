@@ -215,6 +215,14 @@ void main() {
       expect(remote.calls.single, 'command:c1:buzz:{ms: 1000}');
     });
 
+    test('feed encola el comando feed con ángulo y duración', () async {
+      final remote = FakeRemote();
+      final r = await DevicesRepositoryImpl(remote)
+          .feed(deviceId: 'f1', angle: 90, seconds: 5);
+      expect(r.when(ok: (_) => true, err: (_) => false), isTrue);
+      expect(remote.calls.single, 'command:f1:feed:{angle: 90, seconds: 5}');
+    });
+
     test('setThresholds envía los cuatro límites', () async {
       final remote = FakeRemote();
       await DevicesRepositoryImpl(remote).setThresholds(

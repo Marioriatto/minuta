@@ -217,6 +217,18 @@
   },
   "cradleBuzz": "Hacer sonar la cuna",
   "cradleBuzzSent": "Pitido enviado: la cuna sonará en unos segundos.",
+  "feederTitle": "Alimentación",
+  "feederHelp": "Al iniciar, el biberón se inclina {angle}° durante {seconds} s y vuelve solo a su posición.",
+  "@feederHelp": {
+    "placeholders": {
+      "angle": {"type": "int"},
+      "seconds": {"type": "int"}
+    }
+  },
+  "feederStart": "Iniciar alimentación",
+  "feederStartedMessage": "Alimentación iniciada: el biberón se moverá en unos segundos.",
+  "feederOfflineNote": "El módulo de alimentación no responde: conéctalo para poder iniciar la alimentación.",
+  "deviceFeederReady": "Listo para alimentar",
   "homeNowSection": "Ahora",
   "homeTrendsSection": "Tendencias",
   "homeActivitySection": "Actividad reciente",

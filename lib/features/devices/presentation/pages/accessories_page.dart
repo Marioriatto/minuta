@@ -115,6 +115,8 @@ class _DeviceTile extends StatelessWidget {
         return s.isOn(now)
             ? l10n.deviceLightsOn(s.brightness)
             : l10n.deviceLightsOff;
+      case DeviceKind.feeder:
+        return l10n.deviceFeederReady;
       default:
         return l10n.deviceSoon;
     }
@@ -124,6 +126,7 @@ class _DeviceTile extends StatelessWidget {
         DeviceKind.mattress => AppRoutes.accessoriesMattress(device.id),
         DeviceKind.cradle => AppRoutes.accessoriesCradle(device.id),
         DeviceKind.lights => AppRoutes.accessoriesLights(device.id),
+        DeviceKind.feeder => AppRoutes.accessoriesFeeder(device.id),
         _ => null,
       };
 

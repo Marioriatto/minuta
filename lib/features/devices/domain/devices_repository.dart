@@ -25,4 +25,12 @@ abstract interface class DevicesRepository {
     required String deviceId,
     required int milliseconds,
   });
+
+  /// Inicia la alimentación (RF-25): el servo inclina el biberón [angle]
+  /// grados durante [seconds] s. El puente lo recoge en su siguiente consulta.
+  Future<Result<void>> feed({
+    required String deviceId,
+    required int angle,
+    required int seconds,
+  });
 }

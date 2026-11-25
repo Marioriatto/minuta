@@ -35,6 +35,9 @@ final setThresholdsProvider = Provider<SetThresholds>(
 final buzzCradleProvider = Provider<BuzzCradle>(
   (ref) => BuzzCradle(ref.watch(devicesRepositoryProvider)),
 );
+final startFeedingProvider = Provider<StartFeeding>(
+  (ref) => StartFeeding(ref.watch(devicesRepositoryProvider)),
+);
 
 /// Módulos de la cuenta: carga inicial + cambios en vivo (Realtime). Si la
 /// conexión en vivo falla se conservan los últimos datos conocidos.
