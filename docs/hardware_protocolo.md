@@ -79,16 +79,24 @@ Se usa CSV y no JSON porque el UNO solo tiene 2 KB de RAM.
    select * from public.provision_device('feeder',   'SN-PROTO-FEEDER');  -- opcional (requiere la migración feeder_servo)
    select * from public.provision_device('room',     'SN-PROTO-ROOM');    -- opcional (requiere la migración room_camera)
    ```
-4. **Arduino:** instala las librerías `HX711` (Bogdan Necula), `Servo` y, según el sensor,
+4. **Probar cada pieza antes del sketch completo** (`hardware/arduino/pruebas/`, Monitor Serie a 115200 con
+   "Nueva línea"; todos con los pines de la v0.3.0):
+   - `prueba_conexiones`: pitido, los 4 LED uno por uno (D3 → D5 → D6 → D11) y luego "respirando", botones y DHT22.
+   - `prueba_balanza`: peso en vivo y **calibración sin Python**: colchón vacío → `t`; peso conocido →
+     `c <gramos>` (p. ej. `c 2000`); `g` guarda el factor en la EEPROM con el mismo formato que
+     `colchon_uno.ino`, así que el paso 6 (calibrar con Python) ya no hace falta.
+   - `prueba_servo`: `<0-180>` mueve a ese ángulo; `p` inclina 90° 5 s y vuelve; `p 120 3` con otros valores.
+     Si el Arduino se reinicia al mover el servo, falta la fuente aparte, el capacitor o la tierra común.
+5. **Arduino:** instala las librerías `HX711` (Bogdan Necula), `Servo` y, según el sensor,
    `DHT sensor library` (DHT22, por defecto) o `Adafruit AHTX0` (cambia `USE_DHT22` a 0); abre
    `hardware/arduino/colchon_uno/colchon_uno.ino`, elige "Arduino Uno" y súbelo. Con el colchón vacío al encender.
-5. **Puente:** `cd hardware/bridge`, `python -m venv .venv`, activa el entorno, `pip install -r requirements.txt`,
+6. **Puente:** `cd hardware/bridge`, `python -m venv .venv`, activa el entorno, `pip install -r requirements.txt`,
    copia `bridge.example.toml` a `bridge.toml` y pon URL, puerto COM y tokens (o variables
    `COLCHON_TOKEN_*`; **no subas `bridge.toml` al repositorio**).
-6. **Calibrar:** `python -m colchon_bridge calibrate --known-kg 2.0` (con un peso conocido).
-7. **Ejecutar:** `python -m colchon_bridge run`. Sin hardware: `python -m colchon_bridge run --simulate alarm`
+7. **Calibrar** (si no lo hiciste con `prueba_balanza`): `python -m colchon_bridge calibrate --known-kg 2.0` (con un peso conocido).
+8. **Ejecutar:** `python -m colchon_bridge run`. Sin hardware: `python -m colchon_bridge run --simulate alarm`
    (el bebé se levanta a los 60 s y la temperatura pasa de 26 °C: genera alertas y push).
-8. **Vincular:** en la app, "Vincular cuna" con el `claim_code` de cada módulo. Hasta entonces el puente
+9. **Vincular:** en la app, "Vincular cuna" con el `claim_code` de cada módulo. Hasta entonces el puente
    avisa "aún no está vinculado" y guarda los datos.
 
 ## 5. Verificación realizada

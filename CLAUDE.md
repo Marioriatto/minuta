@@ -129,6 +129,8 @@ Arduino UNO ──USB/COM (CSV, 115200)──► Puente Python ──HTTPS──
 Por qué cambiaron en la v0.3.0: la librería `Servo` usa el Timer1 y anula el PWM de D9/D10 (donde iban dos LED).
 Sketches: `colchon_uno.ino` (todo: balanza, DHT22/AHT20, luces, buzzer, servo; v0.3.0) y `cuna_uno.ino` (cuna sin balanza ni servo, DHT22 en D7, pines viejos; ver `docs/hardware_cuna.md`). Ambos compilan para UNO con el `arduino-cli` del IDE (`C:\Program Files\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe`); `colchon_uno` compilado en las dos variantes de sensor el 2026-11-25.
 Librerías: HX711 (Bogdan Necula), Servo, DHT sensor library (o Adafruit AHTX0 + BusIO). Calibración del factor de escala en EEPROM.
+**Decisión (2026-11-25): un solo UNO** para todo (`colchon_uno.ino`); el puente lee un solo COM.
+Sketches de prueba en `hardware/arduino/pruebas/` (pines v0.3.0, Monitor Serie 115200, compilados el 2026-11-25): `prueba_conexiones` (LED, botones, buzzer, DHT22), `prueba_balanza` (lectura + **calibración sin Python**: `t`, `c <gramos>`, `g` guarda en EEPROM con el mismo formato que `colchon_uno`, factor = crudo/kg igual que `calibrate.py`) y `prueba_servo` (`<ángulo>`, `p [grados s]`, movimiento suave de 1° en 1°).
 **Limitación conocida:** leer el peso bloquea ~0,3–0,5 s cada 2 s, así que el patrón de luces hace una pausa breve.
 
 ### Protocolo serie (resumen; detalle en `docs/hardware_protocolo.md`)
