@@ -21,12 +21,11 @@ import '../../features/lights/presentation/lights_page.dart';
 import '../../features/mattress/presentation/mattress_page.dart';
 import '../../features/permissions/presentation/permissions_intro_page.dart';
 import '../../features/permissions/presentation/permissions_status_page.dart';
+import '../../features/records/presentation/records_page.dart';
 import '../../features/room/presentation/room_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../../features/shell/presentation/app_shell.dart';
-import '../../features/shell/presentation/coming_soon_tab.dart';
 import '../../features/shell/presentation/splash_page.dart';
-import '../../l10n/generated/app_localizations.dart';
 import '../app_gate.dart';
 
 const _publicRoutes = {
@@ -153,10 +152,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: AppRoutes.records,
-                builder: (context, _) => ComingSoonTab(
-                  title: AppLocalizations.of(context).navRecords,
-                  icon: Icons.bar_chart_outlined,
-                ),
+                builder: (_, __) => const RecordsPage(),
               ),
             ],
           ),

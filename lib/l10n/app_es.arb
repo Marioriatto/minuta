@@ -240,6 +240,28 @@
   "roomRefresh": "Actualizar fotos",
   "roomPhotoUnavailable": "No se pudo cargar la foto",
   "deviceRoomReady": "Fotos con la cámara de la PC",
+  "recordsTabWeight": "Peso",
+  "recordsTabTemperature": "Temperatura",
+  "recordsTabHumidity": "Humedad",
+  "recordsTabEvents": "Eventos",
+  "recordsHourlyHint": "Promedio de cada hora del perfil activo, con el mínimo y el máximo.",
+  "recordsEventsHint": "Lo que registraron las ampliaciones para el perfil activo.",
+  "recordsToday": "Hoy",
+  "recordsYesterday": "Ayer",
+  "recordsMinMax": "mín {min} · máx {max}",
+  "@recordsMinMax": {
+    "placeholders": {
+      "min": {"type": "String"},
+      "max": {"type": "String"}
+    }
+  },
+  "recordsEmptyWeight": "Aún no hay registros de peso. Aparecen cuando el colchón envía datos.",
+  "recordsEmptyTemperature": "Aún no hay registros de temperatura. Aparecen cuando la cuna envía datos.",
+  "recordsEmptyHumidity": "Aún no hay registros de humedad. Aparecen cuando la cuna envía datos.",
+  "recordsEmptyEvents": "Aún no hay eventos registrados.",
+  "recordsLoadMore": "Cargar más",
+  "recordsLoadMoreFailed": "No se pudieron cargar más registros.",
+  "recordsEnd": "No hay más registros",
   "homeNowSection": "Ahora",
   "homeTrendsSection": "Tendencias",
   "homeActivitySection": "Actividad reciente",

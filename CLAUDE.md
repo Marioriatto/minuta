@@ -194,6 +194,7 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 - **Estado**: `DevicesNotifier` (carga inicial + suscripción Realtime + upsert), `deviceByIdProvider` (family), `nowProvider` (tick cada 10 s para recalcular "en línea").
 - **Controladores**: `ClaimDeviceController`; `DeviceActionsController` con cola **"el último gana"** para el slider de luces (evita saturar el RPC).
 - **Rutas**: `accessories` → `claim`, `lights/:id`, `cradle/:id`, `mattress/:id`, `feeder/:id`, `room/:id`.
+- **Registros** (RF-10, APP-005): feature `records`; pestaña Registros con Peso/Temperatura/Humedad (`readings_hourly`: promedio, mín y máx por hora) y Eventos (mismo filtro de bebé que Inicio), agrupados por día ("Hoy", "Ayer", fecha) y paginados de 50 en 50 con `.range()` (+ `RecordsRules.append` sin duplicados). Controladores `HourlyRecordsNotifier` (family por métrica) y `EventRecordsNotifier`; `recordsScopeProvider` (sesión + bebé activo) reinicia las listas. El dominio llama `RecordsBatch` a la página de resultados (la pantalla es `RecordsPage`). Ya no existe `ComingSoonTab`.
 - **Habitación**: feature `room` (`Capture`, `CapturesRepository` → `CapturesRepositoryImpl` con URLs firmadas de 1 h vía `createSignedUrlsResult`, `room_providers.dart` con `capturesProvider` family), `TakeSnapshot` + `DeviceActionsController.snapshot` en devices, `room_page.dart` (botón "Tomar foto", galería, recarga a los 8 s y con deslizar).
 - **Alimentación**: `FeederSettings`/`FeederRules` (ángulo 10–180°, 1–30 s; fábrica 90°/5 s), caso de uso `StartFeeding`, `DeviceActionsController.feed`, `features/feeder/presentation/feeder_page.dart`.
 - **Errores**: `InvalidDeviceCodeFailure` y `NotFoundFailure` mapeados desde `PostgrestException` y traducidos en `failure_l10n.dart`.
@@ -205,7 +206,8 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 | Migraciones + Edge Function | Aplicadas/desplegadas; función `device` **funcionando** (2026-11-25) |
 | RF-12 periodo de detección | **Verificado en el teléfono** el 2026-11-25 con `docs/prueba_rf12.md` (iniciar/detener, movimiento, ausencia, fin automático) |
 | Firmware y puente | Firmware v0.3.0 compila (DHT22 y AHT20); 47/47 tests Python el 2026-11-25; **sin probar con hardware ni con la cámara real** |
-| Flutter (devices/lights/cradle/feeder/room) | `flutter analyze` sin avisos y `flutter test` 230/230 el 2026-11-25 (Flutter con Dart 3.13.5) |
+| Flutter (devices/lights/cradle/feeder/room/records) | `flutter analyze` sin avisos y `flutter test` 241/241 el 2026-11-25 (Flutter con Dart 3.13.5) |
+| Registros (RF-10) | Código listo el 2026-11-25 (solo lectura, sin cambios en Supabase); **falta** probar en el teléfono |
 | Alimentación (RF-25) | Código y migración en producción (2026-11-25); **falta** crear el módulo y probar con el servo |
 | Habitación (RF-32) | Código, migración y Edge Function v4 en producción (2026-11-25); **falta** crear el módulo y probar con la cámara (simulada y real) |
 | Fase 2 (perfiles de bebé) | **Validada por el usuario** el 2026-11-25 |
@@ -234,6 +236,7 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 | RF-11 peso del bebé medido por el colchón | `WeighBaby`, menú "Pesar ahora" en `babies_page.dart`, `weigh_baby` |
 | Login con Google | `signInWithOAuth` ya implementado; se activa con `SOCIAL_LOGIN=true` + proveedor en Supabase |
 | Ingesta de sensores | Puente + Edge Function `device` + `device_ingest` |
+| RF-10 / APP-005 registros por tipo | `features/records` (`RecordsPage`, `records_controllers.dart`, `RecordsRepositoryImpl`) sobre `readings_hourly` y `events` |
 | RF-32 / HAB-003 foto de la habitación (bajo demanda) | `room_page.dart`, `TakeSnapshot`, `capturesProvider`, comando `snapshot`, `Bridge._snapshot` + `camera.py` (OpenCV), ruta `/capture`, migración `room_camera` |
 | RF-25 / APP-006 iniciar alimentación (servo) | `feeder_page.dart`, `StartFeeding`, comando `feed`, `Bridge._feed`, `SERVO` en firmware, migración `feeder_servo` |
 | Seguridad / secretos | Token por módulo, RLS, `bridge.toml` ignorado |
@@ -242,7 +245,7 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 
 **Siguiente:** crear los módulos `feeder` y `room` (SQL Editor), vincularlos en la app y probar servo y cámara; probar con el hardware real (sin `--simulate`); confirmar *leaked password protection* (solo plan Pro); Figma si se aportan diseños.
 
-**Backlog:** en Jira, proyecto **CM** (10 épicas, 32 historias, 75 subtareas, 139 puntos). Detalle y mapeo en `docs/backlog.md`.
+**Backlog:** en Jira, proyecto **CM** (10 épicas, 32 historias, 75 subtareas, 139 puntos). Detalle y mapeo en `docs/backlog.md` (estados actualizados el 2026-11-25; **Jira aún no**).
 
 **Riesgos:** pausa del patrón de luces por lectura del HX711; el resultado de los tests de Claude Code en paralelo es desconocido.
 

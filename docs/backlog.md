@@ -4,7 +4,7 @@
 > Las historias con ID del SRS conservan su texto, prioridad y estimación (puntos de historia).
 > Las marcadas **(derivada)** cubren requisitos del SRS que no tenían historia propia; su prioridad
 > sale del CSV y su estimación es una propuesta.
-> **Estado** describe el repo al 2026-11-19. Decisión de alcance vigente: el prototipo usa Arduino UNO
+> **Estado** describe el repo al 2026-11-25 (alcance simplificado ese día: colchón = balanza, alimentación = servo, habitación = cámara de la PC; ver `CLAUDE.md` §2). Decisión de alcance vigente: el prototipo usa Arduino UNO
 > por USB + puente Python, **sin Wi-Fi** (ver `CLAUDE.md` §2).
 
 Prioridad Jira: Alta → High · Media → Medium · Baja → Low.
@@ -12,7 +12,7 @@ Prioridad Jira: Alta → High · Media → Medium · Baja → Low.
 **Cargado en Jira (2026-11-19):** proyecto **CM** «Colchón Minuta» (Scrum, team-managed) en
 `marioriatto.atlassian.net`. Épicas CM-1 a CM-10 (E1–E10 en orden), historias CM-11 a CM-42 en el orden
 de este documento, con su prioridad, «Story point estimate» y etiquetas (`srs`/`derivada`, RF-xx), y
-subtareas CM-43 a CM-117. Si cambias algo, actualízalo en Jira: este archivo es la foto inicial.
+subtareas CM-43 a CM-117. Si cambias algo, actualízalo en Jira: este archivo es la foto inicial. **Los estados se actualizaron aquí el 2026-11-25; Jira todavía no.**
 
 | Épica | Historias | Puntos |
 |---|---|---|
@@ -80,7 +80,7 @@ Requisitos: RF-04.
   - Hay un perfil activo; no se puede archivar el último perfil activo.
   - Los perfiles archivados se pueden restaurar o eliminar definitivamente (con aviso de que se borra su historial).
 - **Prioridad:** Media · **Estimación:** 6 · **Trazabilidad:** RF-04
-- **Estado:** Hecho (Fase 2) y con tests; pendiente validación del usuario.
+- **Estado:** Hecho (Fase 2) y con tests; validado por el usuario el 2026-11-25.
 - **Tareas:**
   1. Validar el flujo de perfiles con el usuario en el teléfono.
   2. Asociar cada evento/lectura al perfil activo (`fill_device_context`).
@@ -101,7 +101,7 @@ Requisitos: RF-03, RF-13, RF-14, RF-18 · RNF-01.
   - La sección "Alertas" lista cada alerta con fecha, hora, tipo y descripción, de la más reciente a la más antigua.
   - Tocar la notificación abre la alerta en la app.
 - **Prioridad:** Alta · **Estimación:** 3 · **Trazabilidad:** RF-03, RNF-01
-- **Estado:** Pendiente (las alertas ya se crean en la base con `create_alert_from_event`; falta el push).
+- **Estado:** Hecho: verificado de punta a punta el 2026-11-19 (Edge Function `push`, FCM, pestaña Alertas).
 - **Tareas:**
   1. Integrar Firebase Cloud Messaging en la app y guardar el token del dispositivo.
   2. Edge Function + webhook que envía el push al crearse una alerta.
@@ -115,7 +115,7 @@ Requisitos: RF-03, RF-13, RF-14, RF-18 · RNF-01.
   - Movimiento y ausencia solo generan alerta con el periodo de detección activo (APP-010).
   - El texto distingue "movimiento" de "ausencia" y la ampliación de origen.
 - **Prioridad:** Media · **Estimación:** 3 · **Trazabilidad:** RF-13, RF-14, RF-30
-- **Estado:** Parcial: el puente ya genera `movement` / `absence`; falta el push (APP-001).
+- **Estado:** Hecho: el puente genera `movement` / `absence` y llegan por push; verificado con RF-12 el 2026-11-25.
 - **Tareas:**
   1. Mapear eventos `movement` / `absence` a alertas con textos propios.
   2. Probar con el colchón real: mover y retirar peso durante un periodo activo.
@@ -127,7 +127,7 @@ Requisitos: RF-03, RF-13, RF-14, RF-18 · RNF-01.
   - Se genera una alerta al salir del rango configurado (mínimo o máximo).
   - No se repite la alerta en cada lectura mientras siga fuera de rango.
 - **Prioridad:** Media · **Estimación:** 3 · **Trazabilidad:** RF-18
-- **Estado:** Parcial: trigger `evaluate_thresholds` hecho; falta el push (APP-001).
+- **Estado:** Hecho: trigger `evaluate_thresholds` + push; verificado con `--simulate alarm` el 2026-11-19.
 - **Tareas:**
   1. Verificar `evaluate_thresholds` con lecturas simuladas fuera de rango.
   2. Evitar alertas repetidas mientras el valor siga fuera de rango.
@@ -146,7 +146,7 @@ Requisitos: RF-06, RF-07, RF-08.
   - La sección "Ampliaciones" lista los módulos vinculados con su estado (en línea / sin conexión).
   - Cada módulo abre su pantalla con sus controles (RF-08).
 - **Prioridad:** Alta · **Estimación:** 10 · **Trazabilidad:** RF-06, RF-08
-- **Estado:** Hecho para colchón, cuna y luces. Falta vincular los módulos reales y probar.
+- **Estado:** Hecho para colchón, cuna, luces, alimentación y habitación. Falta vincular los módulos reales `feeder` y `room`.
 - **Tareas:**
   1. Generar los claim codes con `provision_device` y vincular los 3 módulos.
   2. Repetir la simulación del puente y confirmar respuestas 200.
@@ -175,7 +175,7 @@ Requisitos: RF-11, RF-12, RF-13, RF-14 · RNF-05.
   - Si el colchón no está vinculado, está fuera de línea o vacío (< 1 kg), la app lo explica.
   - Se puede calibrar con un peso conocido y tarar desde la app.
 - **Prioridad:** Alta · **Estimación:** 5 · **Trazabilidad:** RF-11
-- **Estado:** Hecho en código (HX711, puente, `weigh_baby`); sin probar con hardware.
+- **Estado:** Hecho en código (HX711 en `colchon_uno.ino` v0.3.0, puente, `weigh_baby`; calibración con `prueba_balanza`); sin probar con hardware.
 - **Tareas:**
   1. Armar las 4 celdas de carga + HX711 y calibrar.
   2. Probar "Pesar ahora" con el colchón real.
@@ -218,7 +218,7 @@ Requisitos: RF-15 a RF-22.
   - La cuna mide temperatura (°C) y humedad (%) y la app muestra el valor actual.
   - Si la cuna está sin conexión, la app lo indica en vez de mostrar datos viejos como actuales.
 - **Prioridad:** Alta · **Estimación:** 3 · **Trazabilidad:** RF-16, RF-17
-- **Estado:** Hecho en código (AHT20, puente, `cradle_page`); sin probar con hardware.
+- **Estado:** Hecho en código (DHT22 por defecto o AHT20, puente, `cradle_page`); sin probar con hardware.
 - **Tareas:**
   1. Conectar el AHT20 y verificar lecturas reales.
   2. Probar el estado "sin conexión" en la app.
@@ -281,7 +281,7 @@ Requisitos: RF-05, RF-09, RF-10 · RNF-03, RNF-06.
 - **Criterios de aceptación (SRS):** La app tiene una sección que contiene los registros de la base de datos por cada tabla.
 - **Criterios refinados:** Los registros se separan por tipo (peso, temperatura, humedad, eventos), son del perfil activo y se cargan por páginas.
 - **Prioridad:** Media · **Estimación:** 5 · **Trazabilidad:** RF-10
-- **Estado:** Pendiente.
+- **Estado:** Hecho (2026-11-25): pestaña Registros con Peso, Temperatura y Humedad (promedio por hora con mín/máx) y Eventos, agrupados por día y cargados de 50 en 50. Falta probar en el teléfono.
 - **Tareas:**
   1. Consultas paginadas por tipo de dato y perfil.
   2. Pantalla "Registros" con pestañas por tipo y estados vacío/error.
@@ -291,7 +291,7 @@ Requisitos: RF-05, RF-09, RF-10 · RNF-03, RNF-06.
 - **Criterios de aceptación (SRS):** Existe una sección en la app que visualiza el dashboard con los datos del respectivo bebé.
 - **Criterios refinados:** Muestra la evolución del peso, temperatura/humedad y eventos por día; se renderiza en < 1,5 s tras elegir el perfil (RNF-03).
 - **Prioridad:** Media · **Estimación:** 7 · **Trazabilidad:** RF-05, RNF-03
-- **Estado:** Pendiente.
+- **Estado:** Hecho: Inicio (`HomeDashboardPage`) con peso por día, temperatura y humedad de 24 h y actividad reciente. Falta medir RNF-03 (< 1,5 s).
 - **Tareas:**
   1. Vistas o RPC de agregados por día en Supabase.
   2. Gráficas de peso, entorno y actividad.
@@ -302,7 +302,7 @@ Requisitos: RF-05, RF-09, RF-10 · RNF-03, RNF-06.
 - **Criterios de aceptación (SRS):** La app genera un archivo de extensión .xlsx con los datos registrados en la base de datos.
 - **Criterios refinados:** El archivo tiene una hoja por perfil de bebé (RF-09) y se puede compartir o guardar desde el teléfono.
 - **Prioridad:** Baja · **Estimación:** 3 · **Trazabilidad:** RF-09
-- **Estado:** Pendiente.
+- **Estado:** Fuera de alcance por decisión del equipo (2026-11-25).
 - **Tareas:**
   1. Generar el .xlsx con una hoja por perfil.
   2. Compartir / guardar el archivo.
@@ -316,7 +316,7 @@ Requisitos: RF-23 a RF-26. Fuera del alcance del prototipo actual.
 - **Historia:** Como Usuario, quiero que el biberón mida la temperatura de la comida para saber si es segura para mi bebé.
 - **Criterios de aceptación:** El módulo de alimentación reporta la temperatura del biberón y la app la muestra.
 - **Prioridad:** Alta · **Estimación:** 3 · **Trazabilidad:** RF-23
-- **Estado:** Pendiente.
+- **Estado:** Fuera de alcance: la alimentación se simplificó a un servo (2026-11-25).
 - **Tareas:**
   1. Elegir sensor apto para alimentos e integrarlo al firmware.
   2. Mostrar la temperatura en la pantalla de alimentación.
@@ -325,7 +325,7 @@ Requisitos: RF-23 a RF-26. Fuera del alcance del prototipo actual.
 - **Historia:** Como Usuario, quiero establecer la temperatura, volumen o masa de la comida del bebé en el biberón a través de widgets en la app para cambiar la cantidad y estado de comida que come el bebé.
 - **Criterios de aceptación (SRS):** El sistema de alimentación cambia cantidad y temperatura con que se alimenta al bebé según se programe en los widgets.
 - **Prioridad:** Media · **Estimación:** 6 · **Trazabilidad:** RF-24
-- **Estado:** Pendiente.
+- **Estado:** Fuera de alcance: ángulo y duración fijos en la configuración del módulo (90° / 5 s por defecto).
 - **Tareas:**
   1. Modelo de configuración de alimentación (temperatura, cantidad, horario, duración).
   2. Widgets de configuración en la app.
@@ -335,7 +335,7 @@ Requisitos: RF-23 a RF-26. Fuera del alcance del prototipo actual.
 - **Historia:** Como Usuario, quiero activar el período de alimentación automática con un botón para alimentar al bebé.
 - **Criterios de aceptación (SRS):** La app tiene un botón que activa la función de alimentación del sistema de alimentación.
 - **Prioridad:** Baja · **Estimación:** 2 · **Trazabilidad:** RF-25
-- **Estado:** Pendiente.
+- **Estado:** Hecho (2026-11-25), simplificado: botón "Iniciar alimentación" → comando `feed` → el servo MG996R inclina el biberón y vuelve; migración `feeder_servo` aplicada. Falta probar con el servo.
 - **Tareas:**
   1. Comando `start_feeding` por la nube.
   2. Botón con confirmación y estado en curso.
@@ -344,7 +344,7 @@ Requisitos: RF-23 a RF-26. Fuera del alcance del prototipo actual.
 - **Historia:** Como Usuario, quiero recibir notificaciones de recordatorio cuando deba alimentar al bebé para recordar que debo alimentar al bebé.
 - **Criterios de aceptación (SRS):** La app manda notificaciones en el horario de alimentación.
 - **Prioridad:** Media · **Estimación:** 3 · **Trazabilidad:** RF-26
-- **Estado:** Pendiente.
+- **Estado:** Fuera de alcance por decisión del equipo (2026-11-25).
 - **Tareas:**
   1. Programar notificaciones locales según el horario.
   2. Reprogramarlas al cambiar el horario.
@@ -358,7 +358,7 @@ Requisitos: RF-27 a RF-30. Fuera del alcance del prototipo actual.
 - **Historia:** Como Usuario, quiero que mi bebé interactúe con un juego de luces aleatorias en los botones del juguete para entretenerse y presionar los botones encendidos.
 - **Criterios de aceptación (SRS):** El juguete enciende botones luminosos al azar para que el bebé los presione durante la sesión de juego.
 - **Prioridad:** Media · **Estimación:** 5 · **Trazabilidad:** RF-27
-- **Estado:** Pendiente.
+- **Estado:** Fuera de alcance por decisión del equipo (2026-11-25).
 - **Tareas:**
   1. Firmware del juego (botones con LED al azar).
   2. Reportar pulsaciones como eventos.
@@ -367,7 +367,7 @@ Requisitos: RF-27 a RF-30. Fuera del alcance del prototipo actual.
 - **Historia:** Como Usuario, quiero establecer la duración del juego e iniciar el periodo de juego desde la app para controlar el tiempo que el bebé juega con el juguete interactivo.
 - **Criterios de aceptación (SRS):** La app incluye widgets para definir el tiempo de juego e iniciar la sesión del juguete.
 - **Prioridad:** Baja · **Estimación:** 3 · **Trazabilidad:** RF-28
-- **Estado:** Pendiente.
+- **Estado:** Fuera de alcance por decisión del equipo (2026-11-25).
 - **Tareas:**
   1. RPC para iniciar sesión de juego con duración.
   2. Widgets de duración e inicio.
@@ -376,7 +376,7 @@ Requisitos: RF-27 a RF-30. Fuera del alcance del prototipo actual.
 - **Historia:** Como Usuario, quiero ajustar la intensidad del brillo de las luces del juguete desde la app para adaptar el brillo del juguete a la iluminación del entorno.
 - **Criterios de aceptación (SRS):** La app incluye un widget para regular el brillo de las luces del juguete en tiempo real.
 - **Prioridad:** Baja · **Estimación:** 2 · **Trazabilidad:** RF-29
-- **Estado:** Pendiente (reutiliza el patrón de `set_lights`).
+- **Estado:** Fuera de alcance por decisión del equipo (2026-11-25).
 - **Tareas:**
   1. Slider de brillo del juguete reutilizando el de luces.
 
@@ -384,7 +384,7 @@ Requisitos: RF-27 a RF-30. Fuera del alcance del prototipo actual.
 - **Historia:** Como Usuario, quiero que el juguete avise cuando detecta movimiento durante la sesión de juego para saber cuándo mi bebé lo usa.
 - **Criterios de aceptación:** Durante una sesión activa, el juguete registra un evento y la app recibe una alerta al detectar movimiento; fuera de la sesión no.
 - **Prioridad:** Baja · **Estimación:** 3 · **Trazabilidad:** RF-30
-- **Estado:** Pendiente.
+- **Estado:** Fuera de alcance por decisión del equipo (2026-11-25).
 - **Tareas:**
   1. Integrar el sensor de movimiento al firmware del juguete.
   2. Generar alerta solo con sesión activa.
@@ -398,7 +398,7 @@ Requisitos: RF-31, RF-32 · retención de capturas 30 días / 1 GB (SRS §2.4). 
 - **Historia:** Como Usuario, quiero que el sistema de habitación detecte la apertura de la puerta para recibir una notificación de alerta.
 - **Criterios de aceptación (SRS):** El sistema de habitación identifica correctamente la apertura de la puerta y la clasifica según el grado de apertura.
 - **Prioridad:** Media · **Estimación:** 4 · **Trazabilidad:** RF-31
-- **Estado:** Pendiente.
+- **Estado:** Fuera de alcance: sin sensor de puerta (2026-11-25).
 - **Tareas:**
   1. Elegir sensor de ángulo/apertura e integrarlo al firmware.
   2. Clasificar el grado de apertura y reportarlo como evento.
@@ -408,7 +408,7 @@ Requisitos: RF-31, RF-32 · retención de capturas 30 días / 1 GB (SRS §2.4). 
 - **Criterios de aceptación (SRS):** La cámara del sistema de habitación toma una captura al abrirse la puerta y almacena el registro en la base de datos.
 - **Criterios refinados:** Las capturas se borran tras 30 días o al superar 1 GB por cuenta.
 - **Prioridad:** Alta · **Estimación:** 6 · **Trazabilidad:** RF-32
-- **Estado:** Pendiente (existe la tabla `storage_cleanup`, falta el vaciado).
+- **Estado:** Hecho (2026-11-25), simplificado: foto **bajo demanda** con el botón "Tomar foto" (no al abrir la puerta), con la cámara de la PC del puente; bucket privado `captures` y ruta `/capture` (Edge Function v4). Falta probar con la cámara.
 - **Tareas:**
   1. Captura con cámara al recibir el evento de puerta.
   2. Subida a Supabase Storage con registro en la base.
@@ -419,7 +419,7 @@ Requisitos: RF-31, RF-32 · retención de capturas 30 días / 1 GB (SRS §2.4). 
 - **Historia:** Como Usuario, quiero que el sistema de habitación detecte movimiento de la cuna y las personas en la habitación para recibir una notificación de alerta.
 - **Criterios de aceptación (SRS):** El sistema de habitación identifica correctamente el movimiento de los sujetos y de la cuna y los distingue de los objetos.
 - **Prioridad:** Media · **Estimación:** 7 · **Trazabilidad:** RF-31 (ampliación)
-- **Estado:** Pendiente.
+- **Estado:** Fuera de alcance: sin detección de movimiento en la habitación (2026-11-25).
 - **Tareas:**
   1. Investigar detección de movimiento (PIR vs. visión).
   2. Prototipo y medición de falsos positivos.
@@ -428,7 +428,7 @@ Requisitos: RF-31, RF-32 · retención de capturas 30 días / 1 GB (SRS §2.4). 
 - **Historia:** Como Usuario, quiero recibir alertas en la app cuando el sistema de habitación detecte actividad para estar al pendiente de la seguridad del bebé en la habitación.
 - **Criterios de aceptación (SRS):** La app recibe una notificación de alerta cuando el sistema de habitación detecta movimiento.
 - **Prioridad:** Baja · **Estimación:** 3 · **Trazabilidad:** RF-31, RF-32
-- **Estado:** Pendiente (depende de APP-001).
+- **Estado:** Fuera de alcance: la habitación no detecta actividad (2026-11-25).
 - **Tareas:**
   1. Mapear eventos de habitación a alertas push con enlace a la captura.
 
