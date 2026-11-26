@@ -154,7 +154,7 @@ Auth: `Authorization: Bearer <token de 64 hex>` → `authenticate_device`.
 | `/ack` | POST | `device_ack_command(p_device_id, p_command_id, p_status, p_result)` | 422 `invalid_command_id` / `invalid_status` |
 | `/capture` | POST (JPEG binario, `Content-Type: image/jpeg`, ≤ 2 MB) | Storage `captures/<owner>/<device>/<ms>.jpg` + `device_register_capture` | 409, 413, 415 `unsupported_media_type`, 422 `invalid_jpeg`, 500 `storage_error` |
 
-`/capture` está **escrita pero sin desplegar** (2026-11-25); la v1 desplegada no la tiene. Desplegar: `supabase functions deploy device --no-verify-jwt`.
+`/capture` **desplegada** el 2026-11-25: función `device` **versión 4**, `verify_jwt = false` (antes v3, idéntica al repo salvo un comentario). Redesplegar: `supabase functions deploy device --no-verify-jwt`.
 
 Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el usuario el 2026-11-25 con el puente en modo simulado).
 
@@ -177,8 +177,10 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 
 ### Migraciones
 - Aplicadas en producción: `lights_cradle`, `lights_keep_timer` (una sola sobrecarga de `set_lights`), `baby_weight_from_mattress` (`babies.weight` nullable + `weigh_baby` + trigger `guard_baby_weight`), `push_alerts`, `detection_rpc`, `drop_legacy_detection_overloads` y `close_expired_detections` (job `cm-close-detections`: registra `detection_ended` al vencer un periodo; verificado con `list_migrations` el 2026-11-21).
-- Escrita y **sin aplicar**: `20261125000000_feeder_servo.sql` (tipo de módulo `feeder` y evento `feeding_started`; idempotente). Después: `provision_device('feeder', 'SN-PROTO-FEEDER')`.
-- Escrita y **sin aplicar**: `20261125000100_room_camera.sql` (tipo `room`, bucket privado `captures` solo JPEG ≤ 2 MB, política `captures_owner_read` en `storage.objects` por primera carpeta = `auth.uid()`; idempotente). Después: `provision_device('room', 'SN-PROTO-ROOM')`. La tabla `captures`, `device_register_capture`, la cuota de 1 GB, la caducidad de 30 días y `storage_cleanup` **ya existían** en producción.
+- Aplicadas el 2026-11-25 (verificado con `list_migrations` y consulta de solo lectura): `feeder_servo` (versión 20261126004600) y `room_camera` (20261126004606).
+  - `feeder` **ya existía** con `default_config` de la base inicial (`amount`, `target_temperature_c`, `duration_minutes`), sin `angle`/`seconds`: la app usa 90° / 5 s por defecto (`FeederRules`). `feeding_started` creado sin severidad.
+  - `room`: tipo creado; bucket privado `captures` (solo JPEG ≤ 2 MB); política `captures_owner_read` en `storage.objects` (SELECT, `authenticated`, primera carpeta = `auth.uid()`). La tabla `captures`, `device_register_capture`, la cuota de 1 GB, la caducidad de 30 días y `storage_cleanup` ya existían.
+  - Falta crear los módulos (el usuario, en el SQL Editor): `provision_device('feeder', 'SN-PROTO-FEEDER')` y `provision_device('room', 'SN-PROTO-ROOM')`.
 - `revoke_devices_update`: aplicada el 2026-11-21 **a mano en el SQL Editor**, así que **no aparece** en `list_migrations` (el historial de migraciones no la registra).
 - Ojo: en producción el dueño de `babies` es **`owner_id`** (no `parent_id` como dice `docs/fase2_contrato.md`).
 - **Foto del esquema** de producción: `supabase/schema/produccion_2026-11-21.sql` (`pg_dump --schema-only --schema=public`, sin datos). Es **referencia**, no una migración: ya incluye todas las migraciones de arriba. Para regenerarla: `pg_dump "<cadena Session pooler sin contraseña>" --schema-only --schema=public --no-owner -f supabase/schema/produccion_<fecha>.sql` (host `aws-0-us-east-1.pooler.supabase.com`; la conexión directa `db.<ref>.supabase.co` es solo IPv6). La migración inicial original (`init.sql`) no se recuperó.
@@ -202,8 +204,8 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 | RF-12 periodo de detección | **Verificado en el teléfono** el 2026-11-25 con `docs/prueba_rf12.md` (iniciar/detener, movimiento, ausencia, fin automático) |
 | Firmware y puente | Firmware v0.3.0 compila (DHT22 y AHT20); 47/47 tests Python el 2026-11-25; **sin probar con hardware ni con la cámara real** |
 | Flutter (devices/lights/cradle/feeder/room) | `flutter analyze` sin avisos y `flutter test` 230/230 el 2026-11-25 (Flutter con Dart 3.13.5) |
-| Alimentación (RF-25) | Código listo el 2026-11-25; **falta** aplicar `feeder_servo`, crear el módulo y probar con el servo |
-| Habitación (RF-32) | Código listo el 2026-11-25; **falta** aplicar `room_camera`, **desplegar** la Edge Function `device` (ruta `/capture`), crear el módulo y probar con la cámara. Edge Function sin compilar (no hay Deno local) |
+| Alimentación (RF-25) | Código y migración en producción (2026-11-25); **falta** crear el módulo y probar con el servo |
+| Habitación (RF-32) | Código, migración y Edge Function v4 en producción (2026-11-25); **falta** crear el módulo y probar con la cámara (simulada y real) |
 | Fase 2 (perfiles de bebé) | **Validada por el usuario** el 2026-11-25 |
 | Push (RF-03) | **Verificado de punta a punta** el 2026-11-19: puente `--simulate alarm` → alerta `temperature_high` de la cuna → función `push` (`sent:1`) → notificación recibida en el teléfono |
 
@@ -236,7 +238,7 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 
 ## 10. Pendiente y riesgos
 
-**Siguiente:** aplicar `feeder_servo` y `room_camera`, desplegar la Edge Function `device`, crear los módulos `feeder` y `room` y probar servo y cámara; probar con el hardware real (sin `--simulate`); confirmar *leaked password protection* (solo plan Pro); Figma si se aportan diseños.
+**Siguiente:** crear los módulos `feeder` y `room` (SQL Editor), vincularlos en la app y probar servo y cámara; probar con el hardware real (sin `--simulate`); confirmar *leaked password protection* (solo plan Pro); Figma si se aportan diseños.
 
 **Backlog:** en Jira, proyecto **CM** (10 épicas, 32 historias, 75 subtareas, 139 puntos). Detalle y mapeo en `docs/backlog.md`.
 
