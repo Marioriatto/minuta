@@ -81,6 +81,35 @@ void main() {
     });
   });
 
+  group('TareMattress', () {
+    test('solo el colchón y sin detección activa', () async {
+      final repo = FakeDevicesRepository();
+      final tare = TareMattress(repo);
+      final mattress = makeDevice(id: 'm1', kind: DeviceKind.mattress);
+
+      Object? failureOf(Result<void> r) =>
+          r.when(ok: (_) => null, err: (f) => f);
+
+      expect(
+        failureOf(await tare(makeDevice(), detectionActive: false)),
+        isA<ValidationFailure>(),
+      );
+      expect(
+        failureOf(await tare(mattress, detectionActive: true)),
+        isA<ValidationFailure>(),
+      );
+      expect(failureOf(await tare(mattress, detectionActive: false)), isNull);
+      expect(repo.calls, ['tare:m1']);
+    });
+  });
+
+  test('FeederRules.inProgressFor suma la espera del puente y la duración', () {
+    expect(
+      FeederRules.inProgressFor(const FeederSettings(seconds: 5)),
+      const Duration(seconds: 8),
+    );
+  });
+
   group('ResetDeviceConfig', () {
     test('solo luces, cuna y alimentación tienen valores de fábrica', () async {
       final repo = FakeDevicesRepository();

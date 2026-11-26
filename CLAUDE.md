@@ -56,7 +56,7 @@
 | Navegación | go_router **14.8.1** | Rutas anidadas bajo `accessories` |
 | Backend | Supabase (Postgres, RLS, Realtime, pg_cron, Edge Functions en Deno) | `supabase_flutter` con `publishableKey` |
 | i18n | `gen-l10n` con `lib/l10n/app_es.arb` | ~190 claves; **solo añadir claves**, no renombrar |
-| Firmware | Arduino UNO (C++), `colchon_uno.ino` **v0.3.0** | Protocolo serie CSV; DHT22 o AHT20 con `USE_DHT22`; librerías HX711, Servo, DHT/AHTX0 |
+| Firmware | Arduino UNO (C++), `colchon_uno.ino` **v0.3.1** | Protocolo serie CSV; DHT22 o AHT20 con `USE_DHT22`; librerías HX711, Servo, DHT/AHTX0 |
 | Puente | Python ≥ 3.11 (`tomllib`) | Tests con pytest |
 | Errores | `Result<T>` + `AppFailure` (sealed) + `runCatching` | Mapeo en `failure_mapper.dart` |
 
@@ -115,7 +115,7 @@ Arduino UNO ──USB/COM (CSV, 115200)──► Puente Python ──HTTPS──
 - **Un token por módulo lógico** (`mattress`, `cradle`, `lights`): aísla y permite revocar por separado.
 - **Poll cada 3 s** en vez de push al dispositivo: el puente está detrás de NAT y es el mecanismo más simple.
 
-### Hardware (pines, `colchon_uno.ino` v0.3.0)
+### Hardware (pines, `colchon_uno.ino` v0.3.1; mismos pines que v0.3.0)
 | Elemento | Pin |
 |---|---|
 | HX711 DT / SCK | D2 / **A1** |
@@ -127,11 +127,11 @@ Arduino UNO ──USB/COM (CSV, 115200)──► Puente Python ──HTTPS──
 | Servo MG996R (alimentación) | **D12**, con fuente de 5 V / 2 A aparte y GND común |
 
 Por qué cambiaron en la v0.3.0: la librería `Servo` usa el Timer1 y anula el PWM de D9/D10 (donde iban dos LED).
-Sketches: `colchon_uno.ino` (todo: balanza, DHT22/AHT20, luces, buzzer, servo; v0.3.0) y `cuna_uno.ino` (cuna sin balanza ni servo, DHT22 en D7, pines viejos; ver `docs/hardware_cuna.md`). Ambos compilan para UNO con el `arduino-cli` del IDE (`C:\Program Files\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe`); `colchon_uno` compilado en las dos variantes de sensor el 2026-11-25.
+Sketches: `colchon_uno.ino` (todo: balanza, DHT22/AHT20, luces, buzzer, servo; v0.3.1) y `cuna_uno.ino` (cuna sin balanza ni servo, DHT22 en D7, pines viejos; ver `docs/hardware_cuna.md`). Ambos compilan para UNO con el `arduino-cli` del IDE (`C:\Program Files\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe`); `colchon_uno` v0.3.1 compilado en las dos variantes de sensor el 2026-11-26.
 Librerías: HX711 (Bogdan Necula), Servo, DHT sensor library (o Adafruit AHTX0 + BusIO). Calibración del factor de escala en EEPROM.
 **Decisión (2026-11-25): un solo UNO** para todo (`colchon_uno.ino`); el puente lee un solo COM.
 Sketches de prueba en `hardware/arduino/pruebas/` (pines v0.3.0, Monitor Serie 115200, compilados el 2026-11-25): `prueba_conexiones` (LED, botones, buzzer, DHT22), `prueba_balanza` (lectura + **calibración sin Python**: `t`, `c <gramos>`, `g` guarda en EEPROM con el mismo formato que `colchon_uno`, factor = crudo/kg igual que `calibrate.py`) y `prueba_servo` (`<ángulo>`, `p [grados s]`, movimiento suave de 1° en 1°).
-**Limitación conocida:** leer el peso bloquea ~0,3–0,5 s cada 2 s, así que el patrón de luces hace una pausa breve.
+**Peso sin bloquear (v0.3.1):** `pollScale()` toma una lectura cruda solo cuando `scale.is_ready()` y `currentWeight()` envía el promedio de las últimas 5 (se guarda crudo, así tara/calibración nuevas se aplican a todo). Ya no hay pausa del patrón de luces. Siguen bloqueando, pero solo al pedirlos: `TARE` (~1 s) y `RAW`.
 
 ### Protocolo serie (resumen; detalle en `docs/hardware_protocolo.md`)
 - Arduino → PC: `H,<fw>` (hello), `R,<kg>,<°C>,<%>` (lectura cada 2 s), `B,<n>` (botón), `K,<cmd>` (ack), `E,<código>` (error), `X,<raw>` (calibración).
@@ -207,13 +207,14 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 |---|---|
 | Migraciones + Edge Function | Aplicadas/desplegadas; función `device` **funcionando** (2026-11-25) |
 | RF-12 periodo de detección | **Verificado en el teléfono** el 2026-11-25 con `docs/prueba_rf12.md` (iniciar/detener, movimiento, ausencia, fin automático) |
-| Firmware y puente | Firmware v0.3.0 compila (DHT22 y AHT20); 47/47 tests Python el 2026-11-25; **sin probar con hardware ni con la cámara real** |
+| Firmware y puente | Firmware v0.3.1 compila (DHT22 y AHT20); 47/47 tests Python el 2026-11-25; **sin probar con hardware ni con la cámara real** |
 | Flutter (devices/lights/cradle/feeder/room/records) | `flutter analyze` sin avisos y `flutter test` 241/241 el 2026-11-25 (Flutter con Dart 3.13.5) |
 | Registros (RF-10) | Código listo el 2026-11-25 (solo lectura, sin cambios en Supabase); **falta** probar en el teléfono |
 | Alimentación (RF-25) | Código y migración en producción (2026-11-25); **falta** crear el módulo y probar con el servo |
 | Habitación (RF-32) | Código, migración y Edge Function v4 en producción (2026-11-25); **falta** crear el módulo y probar con la cámara (simulada y real) |
 | Fase 2 (perfiles de bebé) | **Validada por el usuario** el 2026-11-25 |
-| Restablecer / desvincular (APP-014, APP-003) | Migración `device_admin` aplicada y app lista el 2026-11-26 (`flutter test` 252/252); **falta** probar en el teléfono |
+| Restablecer / desvincular (APP-014, APP-003) | Migración `device_admin` aplicada y app lista el 2026-11-26; **falta** probar en el teléfono |
+| Tarar y confirmar alimentación (CM-69, CM-99) | App lista el 2026-11-26 (`flutter test` 260/260): "Tarar" en el colchón (en línea y sin detección, con confirmación, comando `tare`); alimentación con confirmación y "Alimentando…" durante 3 s + duración (`FeederRules.inProgressFor`, estimado); **falta** probar en el teléfono |
 | Push (RF-03) | **Verificado de punta a punta** el 2026-11-19: puente `--simulate alarm` → alerta `temperature_high` de la cuna → función `push` (`sent:1`) → notificación recibida en el teléfono |
 
 ### Checklist de primera ejecución
@@ -250,7 +251,7 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 
 **Backlog:** en Jira, proyecto **CM** (10 épicas, 32 historias, 75 subtareas, 139 puntos). Detalle y mapeo en `docs/backlog.md` (estados actualizados el 2026-11-25; **Jira aún no**).
 
-**Riesgos:** pausa del patrón de luces por lectura del HX711; el resultado de los tests de Claude Code en paralelo es desconocido.
+**Riesgos:** firmware v0.3.1 (peso sin bloquear) sin probar con el HX711 real; el resultado de los tests de Claude Code en paralelo es desconocido.
 
 ## 11. Trampas conocidas (para quien siga)
 - Riverpod 2.6.1: no existe `ref.mounted`; usar `_disposed`.

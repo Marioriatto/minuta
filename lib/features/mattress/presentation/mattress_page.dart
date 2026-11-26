@@ -14,6 +14,7 @@ import '../../detection/domain/detection_period.dart';
 import '../../detection/presentation/detection_controller.dart';
 import '../../devices/devices_providers.dart';
 import '../../devices/domain/device.dart';
+import '../../devices/presentation/controllers/device_actions_controller.dart';
 import '../../devices/presentation/widgets/device_menu_button.dart';
 import '../../devices/presentation/widgets/device_presentation.dart';
 
@@ -34,7 +35,33 @@ class _MattressPageState extends ConsumerState<MattressPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.invalidate(detectionControllerProvider);
+      ref.invalidate(deviceActionsControllerProvider);
     });
+  }
+
+  Future<void> _confirmTare(AppLocalizations l10n, Device device) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.mattressTareTitle),
+        content: Text(l10n.mattressTareBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.mattressTareConfirm),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await ref.read(deviceActionsControllerProvider.notifier).tare(
+          device,
+          detectionActive: ref.read(activeDetectionProvider) != null,
+        );
   }
 
   @override
@@ -59,6 +86,17 @@ class _MattressPageState extends ConsumerState<MattressPage> {
       }
     });
 
+    ref.listen(deviceActionsControllerProvider, (previous, next) {
+      final messenger = ScaffoldMessenger.of(context);
+      final failure = next.failure;
+      if (failure != null) {
+        messenger
+            .showSnackBar(SnackBar(content: Text(l10n.forFailure(failure))));
+      } else if (next.done == DeviceActionDone.tare) {
+        messenger.showSnackBar(SnackBar(content: Text(l10n.mattressTareSent)));
+      }
+    });
+
     if (device == null) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.mattressTitle)),
@@ -72,6 +110,8 @@ class _MattressPageState extends ConsumerState<MattressPage> {
 
     final online = device.isOnline(now);
     final weight = device.weightKg;
+    final detectionActive = ref.watch(activeDetectionProvider) != null;
+    final tareBusy = ref.watch(deviceActionsControllerProvider).busy;
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.mattressTitle),
@@ -91,6 +131,10 @@ class _MattressPageState extends ConsumerState<MattressPage> {
             text: online && weight != null
                 ? '${formatDecimal(weight)} kg'
                 : l10n.levelUnknown,
+            tareBlocked: detectionActive,
+            onTare: online && !detectionActive && !tareBusy
+                ? () => _confirmTare(l10n, device)
+                : null,
           ),
           const SizedBox(height: 16),
           _DetectionCard(mattress: device, now: now),
@@ -101,8 +145,14 @@ class _MattressPageState extends ConsumerState<MattressPage> {
 }
 
 class _WeightTile extends StatelessWidget {
-  const _WeightTile({required this.text});
+  const _WeightTile({
+    required this.text,
+    required this.tareBlocked,
+    required this.onTare,
+  });
   final String text;
+  final bool tareBlocked;
+  final VoidCallback? onTare;
 
   @override
   Widget build(BuildContext context) {
@@ -110,17 +160,48 @@ class _WeightTile extends StatelessWidget {
     final theme = Theme.of(context);
     return SurfaceCard(
       padding: const EdgeInsets.all(16),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.monitor_weight_outlined, color: theme.colorScheme.primary),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(l10n.mattressWeight, style: theme.textTheme.bodyMedium),
+          Row(
+            children: [
+              Icon(
+                Icons.monitor_weight_outlined,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  l10n.mattressWeight,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+              Text(
+                text,
+                style: theme.textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            ],
           ),
-          Text(
-            text,
-            style: theme.textTheme.titleLarge
-                ?.copyWith(fontWeight: FontWeight.w800),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: tareBlocked
+                    ? Text(
+                        l10n.mattressTareBlocked,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+              TextButton.icon(
+                onPressed: onTare,
+                icon: const Icon(Icons.exposure_zero_rounded),
+                label: Text(l10n.mattressTare),
+              ),
+            ],
           ),
         ],
       ),

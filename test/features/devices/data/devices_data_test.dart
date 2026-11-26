@@ -235,6 +235,12 @@ void main() {
       expect(remote.calls.single, 'command:f1:feed:{angle: 90, seconds: 5}');
     });
 
+    test('tare encola el comando tare sin parámetros', () async {
+      final remote = FakeRemote();
+      await DevicesRepositoryImpl(remote).tare(deviceId: 'm1');
+      expect(remote.calls.single, 'command:m1:tare:{}');
+    });
+
     test('snapshot encola el comando snapshot sin parámetros', () async {
       final remote = FakeRemote();
       await DevicesRepositoryImpl(remote).snapshot(deviceId: 'r1');

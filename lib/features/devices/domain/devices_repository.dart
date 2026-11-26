@@ -38,6 +38,9 @@ abstract interface class DevicesRepository {
   /// la PC en su siguiente consulta y la sube; aparece en la galería.
   Future<Result<void>> snapshot({required String deviceId});
 
+  /// Pone la balanza del colchón en cero (comando `tare`, RF-11).
+  Future<Result<void>> tare({required String deviceId});
+
   /// Vuelve a la configuración de fábrica del tipo de módulo (RF-07).
   Future<Result<Device>> resetConfig({required String deviceId});
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -26,6 +28,50 @@ class FeederPage extends ConsumerStatefulWidget {
 }
 
 class _FeederPageState extends ConsumerState<FeederPage> {
+  /// Mientras corre, el botón muestra "Alimentando…" (estimación, CM-99).
+  Timer? _inProgress;
+
+  @override
+  void dispose() {
+    _inProgress?.cancel();
+    super.dispose();
+  }
+
+  void _startInProgress(FeederSettings settings) {
+    _inProgress?.cancel();
+    setState(() {
+      _inProgress = Timer(FeederRules.inProgressFor(settings), () {
+        if (mounted) setState(() => _inProgress = null);
+      });
+    });
+  }
+
+  Future<void> _confirmAndFeed(
+    AppLocalizations l10n,
+    Device device,
+    FeederSettings settings,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.feederConfirmTitle),
+        content: Text(l10n.feederConfirmBody(settings.angle, settings.seconds)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.feederConfirm),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await ref.read(deviceActionsControllerProvider.notifier).feed(device);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -53,6 +99,10 @@ class _FeederPageState extends ConsumerState<FeederPage> {
         messenger.showSnackBar(
           SnackBar(content: Text(l10n.feederStartedMessage)),
         );
+        final current = ref.read(deviceByIdProvider(widget.deviceId));
+        if (current != null) {
+          _startInProgress(FeederSettings.fromConfig(current.config));
+        }
       }
     });
 
@@ -102,13 +152,12 @@ class _FeederPageState extends ConsumerState<FeederPage> {
           const SizedBox(height: 24),
           // Solo con el módulo en línea: el comando caduca a los 2 min.
           PrimaryButton(
-            label: l10n.feederStart,
+            label:
+                _inProgress != null ? l10n.feederInProgress : l10n.feederStart,
             icon: Icons.restaurant_outlined,
             busy: ref.watch(deviceActionsControllerProvider).busy,
-            onPressed: online
-                ? () => ref
-                    .read(deviceActionsControllerProvider.notifier)
-                    .feed(device)
+            onPressed: online && _inProgress == null
+                ? () => _confirmAndFeed(l10n, device, settings)
                 : null,
           ),
         ],

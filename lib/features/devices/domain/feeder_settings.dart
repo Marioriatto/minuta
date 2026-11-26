@@ -43,4 +43,12 @@ abstract final class FeederRules {
 
   static bool isValidAngle(int v) => v >= minAngle && v <= maxAngle;
   static bool isValidSeconds(int v) => v >= minSeconds && v <= maxSeconds;
+
+  /// Lo que tarda el puente en recoger el comando (consulta cada 3 s).
+  static const pickupDelay = Duration(seconds: 3);
+
+  /// Tiempo que la app muestra "Alimentando…" tras enviar el comando (CM-99).
+  /// Es una estimación: la app no espera la confirmación del puente.
+  static Duration inProgressFor(FeederSettings settings) =>
+      pickupDelay + Duration(seconds: settings.seconds);
 }

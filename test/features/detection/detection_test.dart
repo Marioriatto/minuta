@@ -332,9 +332,14 @@ void main() {
       FakeDetectionRepository repo, {
       List<Device>? devices,
       List<Baby>? babies,
+      FakeDevicesRepository? devicesRepo,
     }) =>
         ProviderScope(
-          overrides: _overrides(repo, devices: devices, babies: babies),
+          overrides: [
+            ..._overrides(repo, devices: devices, babies: babies),
+            devicesRepositoryProvider
+                .overrideWithValue(devicesRepo ?? FakeDevicesRepository()),
+          ],
           child: const MaterialApp(
             locale: Locale('es'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -385,6 +390,40 @@ void main() {
       await tester.tap(find.text('Iniciar detección'));
       await tester.pumpAndSettle();
       expect(repo.calls, isEmpty);
+    });
+
+    testWidgets('tarar pide confirmación y envía el comando', (tester) async {
+      final devicesRepo = FakeDevicesRepository();
+      await tester.pumpWidget(
+        host(FakeDetectionRepository(), devicesRepo: devicesRepo),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tarar'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Poner la balanza en cero?'), findsOneWidget);
+      await tester.tap(find.text('Poner en cero'));
+      await tester.pumpAndSettle();
+
+      expect(devicesRepo.calls, ['tare:m1']);
+      expect(
+        find.text('La balanza se pondrá en cero en unos segundos.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('con detección activa no deja tarar', (tester) async {
+      final devicesRepo = FakeDevicesRepository();
+      await tester.pumpWidget(
+        host(FakeDetectionRepository([period()]), devicesRepo: devicesRepo),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Detén la detección para tarar.'), findsOneWidget);
+      await tester.tap(find.text('Tarar'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Poner la balanza en cero?'), findsNothing);
+      expect(devicesRepo.calls, isEmpty);
     });
 
     testWidgets('colchón sin conexión: aviso y peso sin datos', (tester) async {

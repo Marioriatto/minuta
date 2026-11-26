@@ -41,6 +41,9 @@ final startFeedingProvider = Provider<StartFeeding>(
 final takeSnapshotProvider = Provider<TakeSnapshot>(
   (ref) => TakeSnapshot(ref.watch(devicesRepositoryProvider)),
 );
+final tareMattressProvider = Provider<TareMattress>(
+  (ref) => TareMattress(ref.watch(devicesRepositoryProvider)),
+);
 final resetDeviceConfigProvider = Provider<ResetDeviceConfig>(
   (ref) => ResetDeviceConfig(ref.watch(devicesRepositoryProvider)),
 );

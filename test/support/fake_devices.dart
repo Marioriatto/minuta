@@ -111,6 +111,13 @@ class FakeDevicesRepository implements DevicesRepository {
   }
 
   @override
+  Future<Result<void>> tare({required String deviceId}) async {
+    calls.add('tare:$deviceId');
+    if (failWith != null) return Err(failWith!);
+    return const Ok<void>(null);
+  }
+
+  @override
   Future<Result<Device>> resetConfig({required String deviceId}) async {
     calls.add('reset:$deviceId');
     if (failWith != null) return Err(failWith!);

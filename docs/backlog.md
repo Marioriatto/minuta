@@ -175,7 +175,7 @@ Requisitos: RF-11, RF-12, RF-13, RF-14 · RNF-05.
   - Si el colchón no está vinculado, está fuera de línea o vacío (< 1 kg), la app lo explica.
   - Se puede calibrar con un peso conocido y tarar desde la app.
 - **Prioridad:** Alta · **Estimación:** 5 · **Trazabilidad:** RF-11
-- **Estado:** Hecho en código (HX711 en `colchon_uno.ino` v0.3.0, puente, `weigh_baby`; calibración con `prueba_balanza`); sin probar con hardware.
+- **Estado:** Hecho en código (HX711 en `colchon_uno.ino` v0.3.1 con lectura sin bloquear, puente, `weigh_baby`; calibración con `prueba_balanza`; botón "Tarar" en la pantalla del colchón, 2026-11-26); sin probar con hardware.
 - **Tareas:**
   1. Armar las 4 celdas de carga + HX711 y calibrar.
   2. Probar "Pesar ahora" con el colchón real.
@@ -247,7 +247,7 @@ Requisitos: RF-15 a RF-22.
 - **Historia:** Como Usuario, quiero usar un slider del sistema de luces en la app para cambiar la velocidad.
 - **Criterios de aceptación (SRS):** El sistema de luces cambia de velocidad respondiendo al slider de la app.
 - **Prioridad:** Media · **Estimación:** 6 · **Trazabilidad:** RF-21
-- **Estado:** Hecho en código; sin probar con hardware. Limitación conocida: pausa breve al leer el peso.
+- **Estado:** Hecho en código; sin probar con hardware. La pausa al leer el peso se quitó en el firmware v0.3.1 (2026-11-26).
 - **Tareas:**
   1. Probar el patrón giratorio a distintas velocidades.
   2. Reducir la pausa del patrón durante la lectura del HX711.
@@ -335,7 +335,7 @@ Requisitos: RF-23 a RF-26. Fuera del alcance del prototipo actual.
 - **Historia:** Como Usuario, quiero activar el período de alimentación automática con un botón para alimentar al bebé.
 - **Criterios de aceptación (SRS):** La app tiene un botón que activa la función de alimentación del sistema de alimentación.
 - **Prioridad:** Baja · **Estimación:** 2 · **Trazabilidad:** RF-25
-- **Estado:** Hecho (2026-11-25), simplificado: botón "Iniciar alimentación" → comando `feed` → el servo MG996R inclina el biberón y vuelve; migración `feeder_servo` aplicada. Falta probar con el servo.
+- **Estado:** Hecho (2026-11-25), simplificado: botón "Iniciar alimentación" → comando `feed` → el servo MG996R inclina el biberón y vuelve; migración `feeder_servo` aplicada. Confirmación antes de mover el servo y estado "Alimentando…" (2026-11-26). Falta probar con el servo.
 - **Tareas:**
   1. Comando `start_feeding` por la nube.
   2. Botón con confirmación y estado en curso.

@@ -38,7 +38,7 @@
 #include <Adafruit_AHTX0.h>
 #endif
 
-const char FW_VERSION[] = "0.3.0";
+const char FW_VERSION[] = "0.3.1";  // 0.3.1: peso sin bloquear (promedio móvil)
 const long BAUD = 115200;
 
 const uint8_t PIN_HX_DT = 2, PIN_HX_SCK = A1;
@@ -70,6 +70,12 @@ Adafruit_AHTX0 aht;
 bool ahtOk = false;
 #endif
 bool hxOk = false;  // false si el HX711 no responde (p. ej. placa sin balanza)
+// Promedio móvil de las últimas HX_AVG lecturas crudas. Se toma una muestra
+// solo cuando el HX711 tiene un dato listo (10 por segundo), así leer el peso
+// ya no bloquea el loop ni pausa el patrón de luces.
+const uint8_t HX_AVG = 5;
+long hxRaw[HX_AVG];
+uint8_t hxCount = 0, hxNext = 0;
 Servo feeder;
 unsigned long servoReturnAt = 0;  // 0 = el biberón está en reposo
 
@@ -127,9 +133,26 @@ void sendHello() {
   Serial.println(FW_VERSION);
 }
 
+// Guarda una lectura cruda si hay una lista. read() no espera: is_ready() ya
+// confirmó que el dato está disponible.
+void pollScale() {
+  if (!hxOk || !scale.is_ready()) return;
+  hxRaw[hxNext] = scale.read();
+  hxNext = (hxNext + 1) % HX_AVG;
+  if (hxCount < HX_AVG) hxCount++;
+}
+
+// kg tras calibrar. Se guarda el valor crudo y se convierte al enviar, así una
+// tara o calibración nueva se aplica también a las muestras ya guardadas.
+float currentWeight() {
+  if (hxCount == 0) return NAN;
+  long sum = 0;  // 5 × 2^23 cabe en un long; en float se perderían cuentas
+  for (uint8_t i = 0; i < hxCount; i++) sum += hxRaw[i];
+  return ((float)(sum / hxCount - scale.get_offset())) / scale.get_scale();
+}
+
 void sendSample() {
-  float weight = NAN, temp = NAN, hum = NAN;
-  if (hxOk && scale.wait_ready_timeout(300)) weight = scale.get_units(5);  // kg tras calibrar
+  float weight = currentWeight(), temp = NAN, hum = NAN;
 #if USE_DHT22
   hum = dht.readHumidity();
   temp = dht.readTemperature();  // °C; NAN si no responde
@@ -291,6 +314,7 @@ void setup() {
 void loop() {
   readSerial();
   readButtons();
+  pollScale();
   updateLights();
   if (buzzUntil && (long)(millis() - buzzUntil) >= 0) {
     digitalWrite(PIN_BUZZER, LOW);

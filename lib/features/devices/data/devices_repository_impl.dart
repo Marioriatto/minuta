@@ -95,6 +95,11 @@ class DevicesRepositoryImpl implements DevicesRepository {
       );
 
   @override
+  Future<Result<void>> tare({required String deviceId}) => runCatching<void>(
+        () => _remote.sendCommand(deviceId: deviceId, command: 'tare'),
+      );
+
+  @override
   Future<Result<Device>> resetConfig({required String deviceId}) => runCatching(
         () async => DeviceMapper.fromRow(
           await _remote.resetConfig(deviceId: deviceId),

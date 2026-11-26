@@ -494,5 +494,25 @@
   },
   "deviceUnclaimBody": "Dejará de enviar datos a tu cuenta y su token quedará revocado. El historial se conserva. Para volver a usarlo hay que registrarlo de nuevo.",
   "deviceUnclaimConfirm": "Desvincular",
-  "deviceUnclaimDone": "Módulo desvinculado."
+  "deviceUnclaimDone": "Módulo desvinculado.",
+  "mattressTare": "Tarar",
+  "mattressTareTitle": "¿Poner la balanza en cero?",
+  "mattressTareBody": "Retira todo del colchón antes de continuar. Lo que pese ahora pasará a ser 0 kg.",
+  "mattressTareConfirm": "Poner en cero",
+  "mattressTareSent": "La balanza se pondrá en cero en unos segundos.",
+  "mattressTareBlocked": "Detén la detección para tarar.",
+  "feederConfirmTitle": "¿Iniciar alimentación?",
+  "feederConfirmBody": "El biberón se inclinará {angle}° durante {seconds} s.",
+  "@feederConfirmBody": {
+    "placeholders": {
+      "angle": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "feederConfirm": "Iniciar",
+  "feederInProgress": "Alimentando…"
 }

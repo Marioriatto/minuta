@@ -7,7 +7,7 @@ import '../../domain/device.dart';
 import '../../domain/lights_settings.dart';
 import '../../domain/thresholds.dart';
 
-enum DeviceActionDone { lights, thresholds, buzz, feed, snapshot }
+enum DeviceActionDone { lights, thresholds, buzz, feed, snapshot, tare }
 
 @immutable
 class DeviceActionState {
@@ -89,6 +89,20 @@ class DeviceActionsController extends Notifier<DeviceActionState> {
     if (_disposed) return;
     state = result.when(
       ok: (_) => const DeviceActionState(done: DeviceActionDone.snapshot),
+      err: (failure) => DeviceActionState(failure: failure),
+    );
+  }
+
+  /// Poner en cero la balanza del colchón (RF-11).
+  Future<void> tare(Device mattress, {required bool detectionActive}) async {
+    state = const DeviceActionState(busy: true);
+    final result = await ref.read(tareMattressProvider)(
+      mattress,
+      detectionActive: detectionActive,
+    );
+    if (_disposed) return;
+    state = result.when(
+      ok: (_) => const DeviceActionState(done: DeviceActionDone.tare),
       err: (failure) => DeviceActionState(failure: failure),
     );
   }

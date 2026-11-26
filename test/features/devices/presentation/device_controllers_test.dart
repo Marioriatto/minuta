@@ -121,6 +121,20 @@ void main() {
       expect(repo.calls.single, 'feed:f1:90:5');
     });
 
+    test('tarar el colchón envía el comando y avisa', () async {
+      final repo = FakeDevicesRepository();
+      final c = _container(repo);
+      await c.read(deviceActionsControllerProvider.notifier).tare(
+            makeDevice(id: 'm1', kind: DeviceKind.mattress),
+            detectionActive: false,
+          );
+      expect(
+        c.read(deviceActionsControllerProvider).done,
+        DeviceActionDone.tare,
+      );
+      expect(repo.calls.single, 'tare:m1');
+    });
+
     test('tomar foto encola el comando y avisa', () async {
       final repo = FakeDevicesRepository();
       final c = _container(repo);

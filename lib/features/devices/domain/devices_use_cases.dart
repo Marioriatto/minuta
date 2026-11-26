@@ -95,6 +95,20 @@ class TakeSnapshot {
   }
 }
 
+/// Tarar la balanza del colchón (COL-001, RF-11). No se permite con un periodo
+/// de detección activo: con el bebé encima el cero quedaría mal.
+class TareMattress {
+  const TareMattress(this._repo);
+  final DevicesRepository _repo;
+
+  Future<Result<void>> call(Device device, {required bool detectionActive}) {
+    if (device.kind != DeviceKind.mattress || detectionActive) {
+      return Future.value(const Err(ValidationFailure()));
+    }
+    return _repo.tare(deviceId: device.id);
+  }
+}
+
 /// Restablecer valores de fábrica (APP-014, RF-07): solo para luces, cuna y
 /// alimentación, que tienen configuración propia.
 class ResetDeviceConfig {
