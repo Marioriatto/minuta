@@ -29,6 +29,7 @@ class Config:
     baud: int
     tokens: dict[str, str]  # solo los módulos con token
     tuning: Tuning
+    camera_index: int = 0   # cámara de la PC para el módulo `room` (0 = la principal)
 
 
 def load_config(path: Path, env: dict[str, str] | None = None) -> Config:
@@ -46,7 +47,7 @@ def load_config(path: Path, env: dict[str, str] | None = None) -> Config:
         raise ConfigError("api.base_url debe ser la URL https de tu Edge Function `device`.")
 
     tokens: dict[str, str] = {}
-    for name in ("mattress", "cradle", "lights", "feeder"):
+    for name in ("mattress", "cradle", "lights", "feeder", "room"):
         token = env.get(f"COLCHON_TOKEN_{name.upper()}") or str(raw.get("devices", {}).get(name, ""))
         token = token.strip()
         if token:
@@ -70,4 +71,5 @@ def load_config(path: Path, env: dict[str, str] | None = None) -> Config:
         baud=int(serial.get("baud", 115200)),
         tokens=tokens,
         tuning=Tuning(**tuning_raw),
+        camera_index=int(raw.get("camera", {}).get("index", 0)),
     )

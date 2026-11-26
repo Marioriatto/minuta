@@ -66,6 +66,21 @@ void main() {
     });
   });
 
+  group('TakeSnapshot', () {
+    test('solo la habitación puede tomar fotos', () async {
+      final repo = FakeDevicesRepository();
+      final feeder = makeDevice(kind: DeviceKind.feeder);
+      final r1 = await TakeSnapshot(repo)(feeder);
+      expect(r1.when(ok: (_) => null, err: (f) => f), isA<ValidationFailure>());
+      expect(repo.calls, isEmpty);
+
+      final room = makeDevice(id: 'r1', kind: DeviceKind.room);
+      final r2 = await TakeSnapshot(repo)(room);
+      expect(r2.when(ok: (_) => true, err: (_) => false), isTrue);
+      expect(repo.calls, ['snapshot:r1']);
+    });
+  });
+
   group('FeederSettings', () {
     test('valores fuera de rango o con otro tipo vuelven al de fábrica', () {
       final s = FeederSettings.fromConfig({'angle': 500, 'seconds': 'x'});

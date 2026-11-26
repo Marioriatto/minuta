@@ -26,11 +26,17 @@ class DeviceApi:
         self._timeout = timeout_s
         self._http = session or requests.Session()
 
-    def _call(self, method: str, route: str, body: dict | None = None) -> Any:
+    def _call(self, method: str, route: str, body: dict | None = None,
+              raw: bytes | None = None, content_type: str | None = None) -> Any:
+        headers = {"Authorization": f"Bearer {self._token}"}
+        kwargs: dict[str, Any] = {"timeout": self._timeout, "headers": headers}
+        if raw is not None:
+            headers["Content-Type"] = content_type or "application/octet-stream"
+            kwargs["data"] = raw
+        else:
+            kwargs["json"] = body
         try:
-            resp = self._http.request(
-                method, f"{self._base}/{route}", json=body, timeout=self._timeout,
-                headers={"Authorization": f"Bearer {self._token}"})
+            resp = self._http.request(method, f"{self._base}/{route}", **kwargs)
         except requests.RequestException as e:
             raise ApiError(None, type(e).__name__) from e
         if resp.status_code >= 400:
@@ -55,3 +61,7 @@ class DeviceApi:
 
     def ack(self, command_id: int, status: str, result: dict | None = None) -> None:
         self._call("POST", "ack", {"command_id": command_id, "status": status, "result": result})
+
+    def upload_capture(self, jpeg: bytes) -> dict:
+        """Sube una foto de la habitación (RF-32). Devuelve {id, path, size_bytes}."""
+        return self._call("POST", "capture", raw=jpeg, content_type="image/jpeg")

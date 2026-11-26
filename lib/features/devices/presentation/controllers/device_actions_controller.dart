@@ -7,7 +7,7 @@ import '../../domain/device.dart';
 import '../../domain/lights_settings.dart';
 import '../../domain/thresholds.dart';
 
-enum DeviceActionDone { lights, thresholds, buzz, feed }
+enum DeviceActionDone { lights, thresholds, buzz, feed, snapshot }
 
 @immutable
 class DeviceActionState {
@@ -78,6 +78,17 @@ class DeviceActionsController extends Notifier<DeviceActionState> {
     if (_disposed) return;
     state = result.when(
       ok: (_) => const DeviceActionState(done: DeviceActionDone.feed),
+      err: (failure) => DeviceActionState(failure: failure),
+    );
+  }
+
+  /// Tomar foto de la habitación con la cámara de la PC (RF-32).
+  Future<void> snapshot(Device room) async {
+    state = const DeviceActionState(busy: true);
+    final result = await ref.read(takeSnapshotProvider)(room);
+    if (_disposed) return;
+    state = result.when(
+      ok: (_) => const DeviceActionState(done: DeviceActionDone.snapshot),
       err: (failure) => DeviceActionState(failure: failure),
     );
   }

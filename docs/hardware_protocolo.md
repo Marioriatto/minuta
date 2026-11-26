@@ -58,7 +58,8 @@ Se usa CSV y no JSON porque el UNO solo tiene 2 KB de RAM.
   `devices.config.thresholds`; el puente no decide umbrales.
 - Consulta `device_poll` cada 3 s: ejecuta los comandos `tare` (mattress), `buzz` (cradle, `params.ms`) y
   `feed` (feeder, `params.angle` y `params.seconds`; por defecto 90° y 5 s → `SERVO`, y sube el evento
-  `feeding_started`),
+  `feeding_started`), `snapshot` (room: toma una foto con la cámara de la PC usando OpenCV y la sube a
+  `POST /device/capture`; con `--simulate` sube una imagen fija),
   y aplica la configuración de `lights` (`on`, `brightness`, `speed`) cada vez que cambia el estado efectivo.
   El temporizador (RF-22) se evalúa con la hora del **servidor** (`server_time` de `device_poll` contra
   `config.ends_at`); además el job `cm-expire-lights` marca las luces como apagadas en la base cada minuto. Cualquier otro comando se
@@ -76,6 +77,7 @@ Se usa CSV y no JSON porque el UNO solo tiene 2 KB de RAM.
    select * from public.provision_device('cradle',   'SN-PROTO-CRADLE');
    select * from public.provision_device('lights',   'SN-PROTO-LIGHTS');  -- opcional
    select * from public.provision_device('feeder',   'SN-PROTO-FEEDER');  -- opcional (requiere la migración feeder_servo)
+   select * from public.provision_device('room',     'SN-PROTO-ROOM');    -- opcional (requiere la migración room_camera)
    ```
 4. **Arduino:** instala las librerías `HX711` (Bogdan Necula), `Servo` y, según el sensor,
    `DHT sensor library` (DHT22, por defecto) o `Adafruit AHTX0` (cambia `USE_DHT22` a 0); abre

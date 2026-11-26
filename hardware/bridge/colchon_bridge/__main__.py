@@ -10,6 +10,7 @@ from . import protocol as p
 from .api import DeviceApi
 from .bridge import Bridge
 from .calibrate import calibrate
+from .camera import FakeCamera, OpenCvCamera
 from .config import ConfigError, load_config
 from .links import FakeLink, SerialLink
 
@@ -47,7 +48,10 @@ def main(argv: list[str] | None = None) -> int:
 
     link = FakeLink(simulate) if simulate else SerialLink(cfg.serial_port, cfg.baud)
     apis = {n: DeviceApi(cfg.base_url, t, cfg.timeout_s) for n, t in cfg.tokens.items()}
-    bridge = Bridge(link, apis, cfg.tuning, time.time)
+    camera = None
+    if "room" in apis:  # habitación (RF-32): cámara de esta PC
+        camera = FakeCamera() if simulate else OpenCvCamera(cfg.camera_index)
+    bridge = Bridge(link, apis, cfg.tuning, time.time, camera)
     logging.getLogger("colchon.bridge").info(
         "Puente iniciado (%s). Ctrl+C para salir.", "simulado" if simulate else cfg.serial_port)
     try:

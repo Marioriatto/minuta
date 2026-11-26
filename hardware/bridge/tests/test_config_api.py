@@ -29,6 +29,25 @@ def test_feeder_token_is_optional(tmp_path):
     f.write_text(BASE + 'feeder = "%s"\n' % TOKEN)
     cfg = load_config(f, env={})
     assert set(cfg.tokens) == {"mattress", "cradle", "feeder"}
+    assert cfg.camera_index == 0
+
+
+def test_room_token_and_camera_index(tmp_path):
+    f = tmp_path / "b.toml"
+    f.write_text(BASE + 'room = "%s"\n[camera]\nindex = 1\n' % TOKEN)
+    cfg = load_config(f, env={})
+    assert "room" in cfg.tokens
+    assert cfg.camera_index == 1
+
+
+def test_upload_capture_sends_raw_jpeg():
+    s = StubSession(body={"id": "c1", "size_bytes": 4})
+    api = DeviceApi("https://x/functions/v1/device", TOKEN, session=s)
+    assert api.upload_capture(b"\xff\xd8\xff\x00")["id"] == "c1"
+    method, url, body, headers = s.calls[0]
+    assert (method, url, body) == ("POST", "https://x/functions/v1/device/capture", None)
+    assert headers["Content-Type"] == "image/jpeg"
+    assert s.data == b"\xff\xd8\xff\x00"
 
 
 def test_env_overrides_and_validates(tmp_path):
@@ -56,8 +75,9 @@ class StubSession:
     def __init__(self, status=200, body=None, exc=None):
         self.status, self.body, self.exc, self.calls = status, body or {}, exc, []
 
-    def request(self, method, url, json=None, timeout=None, headers=None):
+    def request(self, method, url, json=None, timeout=None, headers=None, data=None):
         self.calls.append((method, url, json, headers))
+        self.data = data
         if self.exc:
             raise self.exc
         outer = self

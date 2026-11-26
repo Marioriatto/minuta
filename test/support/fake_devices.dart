@@ -102,6 +102,13 @@ class FakeDevicesRepository implements DevicesRepository {
     if (failWith != null) return Err(failWith!);
     return const Ok<void>(null);
   }
+
+  @override
+  Future<Result<void>> snapshot({required String deviceId}) async {
+    calls.add('snapshot:$deviceId');
+    if (failWith != null) return Err(failWith!);
+    return const Ok<void>(null);
+  }
 }
 
 /// Lista de módulos fija para pruebas de controladores (sin sesión ni red).

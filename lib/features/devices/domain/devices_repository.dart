@@ -33,4 +33,8 @@ abstract interface class DevicesRepository {
     required int angle,
     required int seconds,
   });
+
+  /// Pide una foto de la habitación (RF-32). El puente la toma con la cámara de
+  /// la PC en su siguiente consulta y la sube; aparece en la galería.
+  Future<Result<void>> snapshot({required String deviceId});
 }

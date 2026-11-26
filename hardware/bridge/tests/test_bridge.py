@@ -1,5 +1,6 @@
 from colchon_bridge.api import ApiError
 from colchon_bridge.bridge import Bridge
+from colchon_bridge.camera import SIMULATED_JPEG, CameraError, FakeCamera
 from colchon_bridge.config import Tuning
 from colchon_bridge.links import FakeLink
 
@@ -32,6 +33,12 @@ class FakeApi:
     def ack(self, cid, status, result=None):
         self.acks.append((cid, status, result))
 
+    def upload_capture(self, jpeg):
+        if self.fail_with:
+            raise self.fail_with
+        self.uploads = getattr(self, "uploads", []) + [jpeg]
+        return {"id": "cap-1", "path": "u/d/1.jpg", "size_bytes": len(jpeg)}
+
 
 class ListLink:
     def __init__(self):
@@ -48,11 +55,62 @@ class ListLink:
         pass
 
 
-def make(tuning=None, **apis):
+def make(tuning=None, camera=None, **apis):
     clock, link = Clock(), ListLink()
     apis = apis or {"mattress": FakeApi(), "cradle": FakeApi()}
-    b = Bridge(link, apis, tuning or Tuning(sample_interval_s=10, flush_interval_s=10, poll_interval_s=3), clock)
+    b = Bridge(link, apis, tuning or Tuning(sample_interval_s=10, flush_interval_s=10, poll_interval_s=3),
+               clock, camera)
     return b, link, clock, apis
+
+
+class BrokenCamera:
+    def capture_jpeg(self):
+        raise CameraError("No se pudo abrir la cámara 0")
+
+
+def _room(*cmds):
+    return FakeApi({"commands": list(cmds), "detection": None})
+
+
+def test_snapshot_takes_photo_uploads_and_acks_with_capture_id():
+    room = _room({"id": 21, "command": "snapshot", "params": {}})
+    b, link, clock, apis = make(camera=FakeCamera(), mattress=FakeApi(), cradle=FakeApi(), room=room)
+    b.poll(force=True)
+    assert room.uploads == [SIMULATED_JPEG]
+    assert room.acks == [(21, "done", {"capture_id": "cap-1"})]
+    assert link.written == []                     # la foto no pasa por el Arduino
+
+
+def test_snapshot_without_camera_fails_cleanly():
+    room = _room({"id": 22, "command": "snapshot", "params": {}})
+    b, link, clock, apis = make(mattress=FakeApi(), cradle=FakeApi(), room=room)
+    b.poll(force=True)
+    assert room.acks == [(22, "failed", {"error": "camera_unavailable"})]
+
+
+def test_snapshot_camera_error_is_reported():
+    room = _room({"id": 23, "command": "snapshot", "params": {}})
+    b, link, clock, apis = make(camera=BrokenCamera(), mattress=FakeApi(), cradle=FakeApi(), room=room)
+    b.poll(force=True)
+    assert room.acks == [(23, "failed", {"error": "camera_error"})]
+
+
+def test_snapshot_upload_error_is_reported():
+    class UploadFails(FakeApi):
+        def upload_capture(self, jpeg):
+            raise ApiError(413, "payload_too_large")
+    room = UploadFails({"commands": [{"id": 24, "command": "snapshot", "params": {}}], "detection": None})
+    b, link, clock, apis = make(camera=FakeCamera(), mattress=FakeApi(), cradle=FakeApi(), room=room)
+    b.poll(force=True)
+    assert room.acks == [(24, "failed", {"error": "upload_failed", "code": "payload_too_large"})]
+
+
+def test_snapshot_is_only_for_the_room():
+    cradle = _room({"id": 25, "command": "snapshot", "params": {}})
+    b, link, clock, apis = make(camera=FakeCamera(), mattress=FakeApi(), cradle=cradle)
+    b.poll(force=True)
+    assert cradle.acks[0][:2] == (25, "failed")
+    assert not hasattr(cradle, "uploads")
 
 
 def test_readings_are_split_per_device_and_throttled():

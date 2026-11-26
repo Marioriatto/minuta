@@ -120,6 +120,19 @@ void main() {
       expect(repo.calls.single, 'feed:f1:90:5');
     });
 
+    test('tomar foto encola el comando y avisa', () async {
+      final repo = FakeDevicesRepository();
+      final c = _container(repo);
+      await c
+          .read(deviceActionsControllerProvider.notifier)
+          .snapshot(makeDevice(id: 'r1', kind: DeviceKind.room));
+      expect(
+        c.read(deviceActionsControllerProvider).done,
+        DeviceActionDone.snapshot,
+      );
+      expect(repo.calls.single, 'snapshot:r1');
+    });
+
     test('si la alimentación falla el error queda en el estado', () async {
       final repo = FakeDevicesRepository()..failWith = const NetworkFailure();
       final c = _container(repo);

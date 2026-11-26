@@ -223,6 +223,12 @@ void main() {
       expect(remote.calls.single, 'command:f1:feed:{angle: 90, seconds: 5}');
     });
 
+    test('snapshot encola el comando snapshot sin parámetros', () async {
+      final remote = FakeRemote();
+      await DevicesRepositoryImpl(remote).snapshot(deviceId: 'r1');
+      expect(remote.calls.single, 'command:r1:snapshot:{}');
+    });
+
     test('setThresholds envía los cuatro límites', () async {
       final remote = FakeRemote();
       await DevicesRepositoryImpl(remote).setThresholds(

@@ -1,3 +1,4 @@
 pyserial>=3.5
 requests>=2.31
 pytest>=8.0
+opencv-python-headless>=4.10  # camara de la habitacion (RF-32); solo se usa con el modulo room

@@ -82,6 +82,19 @@ class StartFeeding {
   }
 }
 
+/// Tomar foto de la habitación (RF-32): solo para el módulo de habitación.
+class TakeSnapshot {
+  const TakeSnapshot(this._repo);
+  final DevicesRepository _repo;
+
+  Future<Result<void>> call(Device device) {
+    if (device.kind != DeviceKind.room) {
+      return Future.value(const Err(ValidationFailure()));
+    }
+    return _repo.snapshot(deviceId: device.id);
+  }
+}
+
 class SetThresholds {
   const SetThresholds(this._repo);
   final DevicesRepository _repo;

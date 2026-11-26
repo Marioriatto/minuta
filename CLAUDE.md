@@ -74,7 +74,7 @@ colchon_minuta/
 │  ├─ arduino/colchon_uno/colchon_uno.ino
 │  └─ bridge/                    # puente Python (COM → Supabase)
 │     ├─ colchon_bridge/{__main__,api,bridge,calibrate,config,links,logic,protocol}.py
-│     ├─ tests/                  # 40 tests
+│     ├─ tests/                  # 47 tests
 │     ├─ bridge.example.toml     # plantilla (sí va a git)
 │     └─ bridge.toml             # real, CON tokens (ignorado por git)
 ├─ supabase/
@@ -138,7 +138,7 @@ Librerías: HX711 (Bogdan Necula), Servo, DHT sensor library (o Adafruit AHTX0 +
 ### Lógica del puente
 - RNF-01: lo urgente (eventos y cruces de umbral) sube al instante; el resto, cada **2 s** si hay algo nuevo; poll cada **3 s**. Lecturas guardadas cada 10 s (`sample_interval_s`). Reintentos y buffer de **2000** lecturas.
 - Eventos `presence` / `movement` / `absence`; ausencia y movimiento solo con **periodo de detección abierto**.
-- Comandos de nube: `tare` (colchón), `buzz` (cuna), `feed` (alimentación: `params.angle`/`params.seconds` → `SERVO`, y evento `feeding_started`). La app encola `buzz` y `feed` insertando en `commands` (RLS + trigger `commands_enforce_refs` validan dueño); botones "Hacer sonar la cuna" e "Iniciar alimentación". El token `feeder` en `bridge.toml` es opcional.
+- Comandos de nube: `tare` (colchón), `buzz` (cuna), `feed` (alimentación: `params.angle`/`params.seconds` → `SERVO`, y evento `feeding_started`), `snapshot` (habitación: foto con OpenCV, `[camera] index` en `bridge.toml`, sube a `/capture` y confirma con `capture_id`; con `--simulate` usa una imagen fija "SIMULADA"). La app encola `buzz` y `feed` insertando en `commands` (RLS + trigger `commands_enforce_refs` validan dueño); botones "Hacer sonar la cuna" e "Iniciar alimentación". El token `feeder` en `bridge.toml` es opcional.
 - Luces: estado efectivo = `config` + `ends_at` comparado con `server_time` (el reloj del servidor manda, no el de la PC).
 - Tras un `Hello` (reinicio del Arduino) se reenvía el estado de luces.
 
@@ -152,6 +152,9 @@ Auth: `Authorization: Bearer <token de 64 hex>` → `authenticate_device`.
 | `/ingest` | POST | `device_ingest(p_device_id, p_payload)` | 401, 409 `device_not_claimed`, 413 `payload_too_large` (256 KB), 422 |
 | `/poll` | GET/POST | `device_poll(p_device_id)` | 401, 409 |
 | `/ack` | POST | `device_ack_command(p_device_id, p_command_id, p_status, p_result)` | 422 `invalid_command_id` / `invalid_status` |
+| `/capture` | POST (JPEG binario, `Content-Type: image/jpeg`, ≤ 2 MB) | Storage `captures/<owner>/<device>/<ms>.jpg` + `device_register_capture` | 409, 413, 415 `unsupported_media_type`, 422 `invalid_jpeg`, 500 `storage_error` |
+
+`/capture` está **escrita pero sin desplegar** (2026-11-25); la v1 desplegada no la tiene. Desplegar: `supabase functions deploy device --no-verify-jwt`.
 
 Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el usuario el 2026-11-25 con el puente en modo simulado).
 
@@ -175,6 +178,7 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 ### Migraciones
 - Aplicadas en producción: `lights_cradle`, `lights_keep_timer` (una sola sobrecarga de `set_lights`), `baby_weight_from_mattress` (`babies.weight` nullable + `weigh_baby` + trigger `guard_baby_weight`), `push_alerts`, `detection_rpc`, `drop_legacy_detection_overloads` y `close_expired_detections` (job `cm-close-detections`: registra `detection_ended` al vencer un periodo; verificado con `list_migrations` el 2026-11-21).
 - Escrita y **sin aplicar**: `20261125000000_feeder_servo.sql` (tipo de módulo `feeder` y evento `feeding_started`; idempotente). Después: `provision_device('feeder', 'SN-PROTO-FEEDER')`.
+- Escrita y **sin aplicar**: `20261125000100_room_camera.sql` (tipo `room`, bucket privado `captures` solo JPEG ≤ 2 MB, política `captures_owner_read` en `storage.objects` por primera carpeta = `auth.uid()`; idempotente). Después: `provision_device('room', 'SN-PROTO-ROOM')`. La tabla `captures`, `device_register_capture`, la cuota de 1 GB, la caducidad de 30 días y `storage_cleanup` **ya existían** en producción.
 - `revoke_devices_update`: aplicada el 2026-11-21 **a mano en el SQL Editor**, así que **no aparece** en `list_migrations` (el historial de migraciones no la registra).
 - Ojo: en producción el dueño de `babies` es **`owner_id`** (no `parent_id` como dice `docs/fase2_contrato.md`).
 - **Foto del esquema** de producción: `supabase/schema/produccion_2026-11-21.sql` (`pg_dump --schema-only --schema=public`, sin datos). Es **referencia**, no una migración: ya incluye todas las migraciones de arriba. Para regenerarla: `pg_dump "<cadena Session pooler sin contraseña>" --schema-only --schema=public --no-owner -f supabase/schema/produccion_<fecha>.sql` (host `aws-0-us-east-1.pooler.supabase.com`; la conexión directa `db.<ref>.supabase.co` es solo IPv6). La migración inicial original (`init.sql`) no se recuperó.
@@ -185,7 +189,8 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 - **Datos**: `DeviceMapper`, `DevicesRemoteSource` (select, stream Realtime, RPCs), `DevicesRepositoryImpl`.
 - **Estado**: `DevicesNotifier` (carga inicial + suscripción Realtime + upsert), `deviceByIdProvider` (family), `nowProvider` (tick cada 10 s para recalcular "en línea").
 - **Controladores**: `ClaimDeviceController`; `DeviceActionsController` con cola **"el último gana"** para el slider de luces (evita saturar el RPC).
-- **Rutas**: `accessories` → `claim`, `lights/:id`, `cradle/:id`, `mattress/:id`, `feeder/:id`.
+- **Rutas**: `accessories` → `claim`, `lights/:id`, `cradle/:id`, `mattress/:id`, `feeder/:id`, `room/:id`.
+- **Habitación**: feature `room` (`Capture`, `CapturesRepository` → `CapturesRepositoryImpl` con URLs firmadas de 1 h vía `createSignedUrlsResult`, `room_providers.dart` con `capturesProvider` family), `TakeSnapshot` + `DeviceActionsController.snapshot` en devices, `room_page.dart` (botón "Tomar foto", galería, recarga a los 8 s y con deslizar).
 - **Alimentación**: `FeederSettings`/`FeederRules` (ángulo 10–180°, 1–30 s; fábrica 90°/5 s), caso de uso `StartFeeding`, `DeviceActionsController.feed`, `features/feeder/presentation/feeder_page.dart`.
 - **Errores**: `InvalidDeviceCodeFailure` y `NotFoundFailure` mapeados desde `PostgrestException` y traducidos en `failure_l10n.dart`.
 
@@ -195,9 +200,10 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 |---|---|
 | Migraciones + Edge Function | Aplicadas/desplegadas; función `device` **funcionando** (2026-11-25) |
 | RF-12 periodo de detección | **Verificado en el teléfono** el 2026-11-25 con `docs/prueba_rf12.md` (iniciar/detener, movimiento, ausencia, fin automático) |
-| Firmware y puente | Firmware v0.3.0 compila (DHT22 y AHT20); 40/40 tests Python el 2026-11-25; **sin probar con hardware** |
-| Flutter (devices/lights/cradle/feeder) | `flutter analyze` sin avisos y `flutter test` 223/223 el 2026-11-25 (Flutter con Dart 3.13.5) |
+| Firmware y puente | Firmware v0.3.0 compila (DHT22 y AHT20); 47/47 tests Python el 2026-11-25; **sin probar con hardware ni con la cámara real** |
+| Flutter (devices/lights/cradle/feeder/room) | `flutter analyze` sin avisos y `flutter test` 230/230 el 2026-11-25 (Flutter con Dart 3.13.5) |
 | Alimentación (RF-25) | Código listo el 2026-11-25; **falta** aplicar `feeder_servo`, crear el módulo y probar con el servo |
+| Habitación (RF-32) | Código listo el 2026-11-25; **falta** aplicar `room_camera`, **desplegar** la Edge Function `device` (ruta `/capture`), crear el módulo y probar con la cámara. Edge Function sin compilar (no hay Deno local) |
 | Fase 2 (perfiles de bebé) | **Validada por el usuario** el 2026-11-25 |
 | Push (RF-03) | **Verificado de punta a punta** el 2026-11-19: puente `--simulate alarm` → alerta `temperature_high` de la cuna → función `push` (`sent:1`) → notificación recibida en el teléfono |
 
@@ -224,12 +230,13 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 | RF-11 peso del bebé medido por el colchón | `WeighBaby`, menú "Pesar ahora" en `babies_page.dart`, `weigh_baby` |
 | Login con Google | `signInWithOAuth` ya implementado; se activa con `SOCIAL_LOGIN=true` + proveedor en Supabase |
 | Ingesta de sensores | Puente + Edge Function `device` + `device_ingest` |
+| RF-32 / HAB-003 foto de la habitación (bajo demanda) | `room_page.dart`, `TakeSnapshot`, `capturesProvider`, comando `snapshot`, `Bridge._snapshot` + `camera.py` (OpenCV), ruta `/capture`, migración `room_camera` |
 | RF-25 / APP-006 iniciar alimentación (servo) | `feeder_page.dart`, `StartFeeding`, comando `feed`, `Bridge._feed`, `SERVO` en firmware, migración `feeder_servo` |
 | Seguridad / secretos | Token por módulo, RLS, `bridge.toml` ignorado |
 
 ## 10. Pendiente y riesgos
 
-**Siguiente:** aplicar `feeder_servo` y probar la alimentación con el servo; entrega de **habitación** (foto con la cámara de la PC, RF-32); probar con el hardware real (sin `--simulate`); confirmar *leaked password protection* (solo plan Pro); Figma si se aportan diseños.
+**Siguiente:** aplicar `feeder_servo` y `room_camera`, desplegar la Edge Function `device`, crear los módulos `feeder` y `room` y probar servo y cámara; probar con el hardware real (sin `--simulate`); confirmar *leaked password protection* (solo plan Pro); Figma si se aportan diseños.
 
 **Backlog:** en Jira, proyecto **CM** (10 épicas, 32 historias, 75 subtareas, 139 puntos). Detalle y mapeo en `docs/backlog.md`.
 

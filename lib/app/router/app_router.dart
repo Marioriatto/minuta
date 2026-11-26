@@ -21,6 +21,7 @@ import '../../features/lights/presentation/lights_page.dart';
 import '../../features/mattress/presentation/mattress_page.dart';
 import '../../features/permissions/presentation/permissions_intro_page.dart';
 import '../../features/permissions/presentation/permissions_status_page.dart';
+import '../../features/room/presentation/room_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../../features/shell/presentation/app_shell.dart';
 import '../../features/shell/presentation/coming_soon_tab.dart';
@@ -190,6 +191,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'feeder/:id',
                     builder: (_, state) => FeederPage(
+                      deviceId: state.pathParameters['id']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'room/:id',
+                    builder: (_, state) => RoomPage(
                       deviceId: state.pathParameters['id']!,
                     ),
                   ),

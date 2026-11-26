@@ -87,4 +87,10 @@ class DevicesRepositoryImpl implements DevicesRepository {
           params: {'angle': angle, 'seconds': seconds},
         ),
       );
+
+  @override
+  Future<Result<void>> snapshot({required String deviceId}) =>
+      runCatching<void>(
+        () => _remote.sendCommand(deviceId: deviceId, command: 'snapshot'),
+      );
 }

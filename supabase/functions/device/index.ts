@@ -3,6 +3,8 @@
 //   POST /functions/v1/device/ingest   lecturas, eventos y estado
 //   GET|POST /functions/v1/device/poll configuración, detección y comandos
 //   POST /functions/v1/device/ack      confirma un comando
+//   POST /functions/v1/device/capture  sube una foto JPEG (cuerpo binario,
+//                                      Content-Type: image/jpeg, ≤ 2 MB; RF-32)
 //
 // Autenticación: `Authorization: Bearer <device_token>` (el token que entrega
 // provision_device). Se despliega SIN verificación de JWT (ver config.toml),
@@ -11,6 +13,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const MAX_BODY_BYTES = 256 * 1024;
+const MAX_CAPTURE_BYTES = 2 * 1024 * 1024;
+const CAPTURES_BUCKET = "captures";
 const TOKEN_SHAPE = /^[a-f0-9]{64}$/;
 
 const supabase = createClient(
@@ -51,6 +55,47 @@ async function readJson(req: Request): Promise<Record<string, unknown> | Respons
   } catch {
     return json(422, { error: "invalid_json" });
   }
+}
+
+/** Foto de la habitación: guarda el JPEG en Storage y registra la captura. */
+async function handleCapture(req: Request, deviceId: string): Promise<Response> {
+  if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
+  const type = (req.headers.get("content-type") ?? "").split(";")[0].trim();
+  if (type !== "image/jpeg") return json(415, { error: "unsupported_media_type" });
+  const declared = Number(req.headers.get("content-length") ?? "0");
+  if (declared > MAX_CAPTURE_BYTES) return json(413, { error: "payload_too_large" });
+
+  const bytes = new Uint8Array(await req.arrayBuffer());
+  if (bytes.length > MAX_CAPTURE_BYTES) return json(413, { error: "payload_too_large" });
+  // Un JPEG empieza siempre por FF D8 FF.
+  if (bytes.length < 3 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) {
+    return json(422, { error: "invalid_jpeg" });
+  }
+
+  const { data: device, error: devError } = await supabase
+    .from("devices").select("owner_id").eq("id", deviceId).maybeSingle();
+  if (devError) return dbError(devError);
+  if (!device?.owner_id) return json(409, { error: "device_not_claimed" });
+
+  // La primera carpeta es el dueño: la política de Storage le deja leer solo eso.
+  const path = `${device.owner_id}/${deviceId}/${Date.now()}.jpg`;
+  const { error: upError } = await supabase.storage.from(CAPTURES_BUCKET)
+    .upload(path, bytes, { contentType: "image/jpeg", upsert: false });
+  if (upError) {
+    console.error("storage_upload", upError.message);
+    return json(500, { error: "storage_error" });
+  }
+
+  const { data: captureId, error } = await supabase.rpc("device_register_capture", {
+    p_device_id: deviceId,
+    p_storage_path: path,
+    p_size_bytes: bytes.length,
+  });
+  if (error) {
+    await supabase.storage.from(CAPTURES_BUCKET).remove([path]);  // sin fila, sin archivo
+    return dbError(error);
+  }
+  return json(200, { id: captureId, path, size_bytes: bytes.length });
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -101,6 +146,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       });
       return error ? dbError(error) : json(200, { ok: true });
     }
+    case "capture":
+      return handleCapture(req, deviceId);
     default:
       return json(404, { error: "not_found" });
   }

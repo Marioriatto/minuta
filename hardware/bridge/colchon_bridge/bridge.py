@@ -8,6 +8,7 @@ from typing import Callable
 
 from . import protocol as p
 from .api import ApiError, DeviceApi
+from .camera import Camera, CameraError
 from .config import Tuning
 from .links import Link
 from .logic import DetectedEvent, MattressLogic
@@ -60,8 +61,9 @@ class Outbox:
 
 class Bridge:
     def __init__(self, link: Link, apis: dict[str, DeviceApi], tuning: Tuning,
-                 clock: Callable[[], float]):
+                 clock: Callable[[], float], camera: Camera | None = None):
         self.link, self.apis, self.tuning, self.clock = link, apis, tuning, clock
+        self.camera = camera  # solo con el módulo `room` (RF-32)
         self.mattress = MattressLogic(
             presence_threshold_kg=tuning.presence_threshold_kg,
             absence_confirm_s=tuning.absence_confirm_s,
@@ -240,6 +242,9 @@ class Bridge:
 
     def _run_command(self, name: str, api: DeviceApi, cmd: dict) -> None:
         cid, kind, params = cmd.get("id"), cmd.get("command"), cmd.get("params") or {}
+        if name == "room" and kind == "snapshot":
+            self._snapshot(api, cid)
+            return
         try:
             if name == "mattress" and kind == "tare":
                 self.link.write(p.CMD_TARE)
@@ -258,6 +263,27 @@ class Bridge:
                 api.ack(cid, "failed", {"error": "bridge_error"})
             except ApiError:
                 pass
+
+    def _snapshot(self, api: DeviceApi, cid: object) -> None:
+        """Foto de la habitación (RF-32) con la cámara de la PC; la sube y confirma."""
+        status, result = "failed", None
+        try:
+            if self.camera is None:
+                result = {"error": "camera_unavailable"}
+            else:
+                uploaded = api.upload_capture(self.camera.capture_jpeg())
+                status, result = "done", {"capture_id": uploaded.get("id")}
+                log.info("Foto subida (%s bytes)", uploaded.get("size_bytes"))
+        except CameraError as e:
+            log.warning("Cámara: %s", e)
+            result = {"error": "camera_error"}
+        except ApiError as e:
+            log.warning("No se pudo subir la foto: %s", e)
+            result = {"error": "upload_failed", "code": e.code}
+        try:
+            api.ack(cid, status, result)
+        except ApiError:
+            pass
 
     def _feed(self, params: dict) -> None:
         """Alimentación (RF-25): el servo inclina el biberón y vuelve solo.

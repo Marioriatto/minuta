@@ -38,6 +38,9 @@ final buzzCradleProvider = Provider<BuzzCradle>(
 final startFeedingProvider = Provider<StartFeeding>(
   (ref) => StartFeeding(ref.watch(devicesRepositoryProvider)),
 );
+final takeSnapshotProvider = Provider<TakeSnapshot>(
+  (ref) => TakeSnapshot(ref.watch(devicesRepositoryProvider)),
+);
 
 /// Módulos de la cuenta: carga inicial + cambios en vivo (Realtime). Si la
 /// conexión en vivo falla se conservan los últimos datos conocidos.

@@ -18,6 +18,10 @@ mattress = ""
 cradle = ""
 lights = ""
 feeder = ""            # opcional: alimentación (servo del biberón, RF-25)
+room = ""              # opcional: habitación (fotos con la cámara de esta PC, RF-32)
+
+[camera]
+index = 0              # 0 = cámara principal de la PC; prueba 1 si tienes una cámara USB extra
 
 [tuning]
 sample_interval_s = 10        # cada cuánto se guarda una lectura en la base
