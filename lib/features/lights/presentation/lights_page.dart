@@ -9,6 +9,7 @@ import '../../devices/devices_providers.dart';
 import '../../devices/domain/device.dart';
 import '../../devices/domain/lights_settings.dart';
 import '../../devices/presentation/controllers/device_actions_controller.dart';
+import '../../devices/presentation/widgets/device_menu_button.dart';
 
 /// Luces de la cuna: encendido, intensidad, velocidad del patrón y
 /// temporizador (RF-20, RF-21, RF-22; CUNA-001, CUNA-003).
@@ -118,7 +119,10 @@ class _LightsPageState extends ConsumerState<LightsPage> {
         !LightsRules.timerPresets.contains(timerMinutes);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.lightsTitle)),
+      appBar: AppBar(
+        title: Text(l10n.lightsTitle),
+        actions: [DeviceMenuButton(device: device)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [

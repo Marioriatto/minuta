@@ -81,6 +81,34 @@ void main() {
     });
   });
 
+  group('ResetDeviceConfig', () {
+    test('solo luces, cuna y alimentación tienen valores de fábrica', () async {
+      final repo = FakeDevicesRepository();
+      final reset = ResetDeviceConfig(repo);
+      for (final kind in [DeviceKind.mattress, DeviceKind.room]) {
+        final r = await reset(makeDevice(kind: kind));
+        expect(
+          r.when(ok: (_) => null, err: (f) => f),
+          isA<ValidationFailure>(),
+        );
+      }
+      for (final kind in [
+        DeviceKind.lights,
+        DeviceKind.cradle,
+        DeviceKind.feeder,
+      ]) {
+        await reset(makeDevice(id: kind.name, kind: kind));
+      }
+      expect(repo.calls, ['reset:lights', 'reset:cradle', 'reset:feeder']);
+    });
+  });
+
+  test('UnclaimDevice desvincula cualquier tipo de módulo', () async {
+    final repo = FakeDevicesRepository();
+    await UnclaimDevice(repo)(makeDevice(id: 'm1', kind: DeviceKind.mattress));
+    expect(repo.calls.single, 'unclaim:m1');
+  });
+
   group('FeederSettings', () {
     test('valores fuera de rango o con otro tipo vuelven al de fábrica', () {
       final s = FeederSettings.fromConfig({'angle': 500, 'seconds': 'x'});

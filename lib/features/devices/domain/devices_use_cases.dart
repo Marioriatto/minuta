@@ -95,6 +95,29 @@ class TakeSnapshot {
   }
 }
 
+/// Restablecer valores de fábrica (APP-014, RF-07): solo para luces, cuna y
+/// alimentación, que tienen configuración propia.
+class ResetDeviceConfig {
+  const ResetDeviceConfig(this._repo);
+  final DevicesRepository _repo;
+
+  Future<Result<Device>> call(Device device) {
+    if (!device.kind.hasFactoryReset) {
+      return Future.value(const Err(ValidationFailure()));
+    }
+    return _repo.resetConfig(deviceId: device.id);
+  }
+}
+
+/// Desvincular un módulo (APP-003, RF-06).
+class UnclaimDevice {
+  const UnclaimDevice(this._repo);
+  final DevicesRepository _repo;
+
+  Future<Result<void>> call(Device device) =>
+      _repo.unclaim(deviceId: device.id);
+}
+
 class SetThresholds {
   const SetThresholds(this._repo);
   final DevicesRepository _repo;

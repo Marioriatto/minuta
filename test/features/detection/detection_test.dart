@@ -399,7 +399,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('no responde'), findsOneWidget);
+      expect(find.text('Colchón sin conexión: sin alertas.'), findsOneWidget);
       expect(find.text('Sin datos'), findsOneWidget);
     });
   });

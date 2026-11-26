@@ -37,4 +37,11 @@ abstract interface class DevicesRepository {
   /// Pide una foto de la habitación (RF-32). El puente la toma con la cámara de
   /// la PC en su siguiente consulta y la sube; aparece en la galería.
   Future<Result<void>> snapshot({required String deviceId});
+
+  /// Vuelve a la configuración de fábrica del tipo de módulo (RF-07).
+  Future<Result<Device>> resetConfig({required String deviceId});
+
+  /// Desvincula el módulo de la cuenta y revoca su token (RF-06). El
+  /// historial se conserva.
+  Future<Result<void>> unclaim({required String deviceId});
 }

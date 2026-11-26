@@ -93,4 +93,15 @@ class DevicesRepositoryImpl implements DevicesRepository {
       runCatching<void>(
         () => _remote.sendCommand(deviceId: deviceId, command: 'snapshot'),
       );
+
+  @override
+  Future<Result<Device>> resetConfig({required String deviceId}) => runCatching(
+        () async => DeviceMapper.fromRow(
+          await _remote.resetConfig(deviceId: deviceId),
+        ),
+      );
+
+  @override
+  Future<Result<void>> unclaim({required String deviceId}) =>
+      runCatching<void>(() => _remote.unclaim(deviceId: deviceId));
 }

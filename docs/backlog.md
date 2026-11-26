@@ -12,7 +12,7 @@ Prioridad Jira: Alta → High · Media → Medium · Baja → Low.
 **Cargado en Jira (2026-11-19):** proyecto **CM** «Colchón Minuta» (Scrum, team-managed) en
 `marioriatto.atlassian.net`. Épicas CM-1 a CM-10 (E1–E10 en orden), historias CM-11 a CM-42 en el orden
 de este documento, con su prioridad, «Story point estimate» y etiquetas (`srs`/`derivada`, RF-xx), y
-subtareas CM-43 a CM-117. Si cambias algo, actualízalo en Jira: este archivo es la foto inicial. **Los estados se actualizaron aquí el 2026-11-25; Jira todavía no.**
+subtareas CM-43 a CM-117. Si cambias algo, actualízalo en Jira: este archivo es la foto inicial. **Estados sincronizados con Jira el 2026-11-26** (las historias fuera de alcance quedan en To Do con la etiqueta `fuera-de-alcance`; las subtareas no se tocaron).
 
 | Épica | Historias | Puntos |
 |---|---|---|
@@ -146,7 +146,7 @@ Requisitos: RF-06, RF-07, RF-08.
   - La sección "Ampliaciones" lista los módulos vinculados con su estado (en línea / sin conexión).
   - Cada módulo abre su pantalla con sus controles (RF-08).
 - **Prioridad:** Alta · **Estimación:** 10 · **Trazabilidad:** RF-06, RF-08
-- **Estado:** Hecho para colchón, cuna, luces, alimentación y habitación. Falta vincular los módulos reales `feeder` y `room`.
+- **Estado:** Hecho para colchón, cuna, luces, alimentación y habitación; "Desvincular" en el menú ⋮ de cada módulo (`unclaim_device`, 2026-11-26). Falta vincular los módulos reales `feeder` y `room`.
 - **Tareas:**
   1. Generar los claim codes con `provision_device` y vincular los 3 módulos.
   2. Repetir la simulación del puente y confirmar respuestas 200.
@@ -156,7 +156,7 @@ Requisitos: RF-06, RF-07, RF-08.
 - **Historia:** Como Usuario, quiero contar con valores de fábrica predeterminados al configurar cualquier ampliación para utilizar las funciones de las ampliaciones sin necesidad de configuraciones iniciales complejas.
 - **Criterios de aceptación (SRS):** Las ampliaciones registradas inician con valores de configuración predeterminados funcionales.
 - **Prioridad:** Baja · **Estimación:** 3 · **Trazabilidad:** RF-07
-- **Estado:** Hecho para luces; pendiente para cuna (umbrales) y módulos futuros.
+- **Estado:** Hecho (2026-11-26): valores de fábrica en `device_kinds` (cuna 18–26 °C / 30–60 %) y "Restablecer valores de fábrica" en el menú ⋮ de luces, cuna y alimentación (`reset_device_config`).
 - **Tareas:**
   1. Definir `default_config` de cuna (umbrales recomendados).
   2. Botón "Restablecer valores de fábrica" en cada ampliación.

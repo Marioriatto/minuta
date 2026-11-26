@@ -41,6 +41,12 @@ final startFeedingProvider = Provider<StartFeeding>(
 final takeSnapshotProvider = Provider<TakeSnapshot>(
   (ref) => TakeSnapshot(ref.watch(devicesRepositoryProvider)),
 );
+final resetDeviceConfigProvider = Provider<ResetDeviceConfig>(
+  (ref) => ResetDeviceConfig(ref.watch(devicesRepositoryProvider)),
+);
+final unclaimDeviceProvider = Provider<UnclaimDevice>(
+  (ref) => UnclaimDevice(ref.watch(devicesRepositoryProvider)),
+);
 
 /// Módulos de la cuenta: carga inicial + cambios en vivo (Realtime). Si la
 /// conexión en vivo falla se conservan los últimos datos conocidos.
@@ -73,6 +79,14 @@ class DevicesNotifier extends AsyncNotifier<List<Device>> {
       current.add(device);
     }
     state = AsyncData(current);
+  }
+
+  /// Quita un módulo desvinculado: tras quedar sin dueño, RLS deja de
+  /// mostrarlo y Realtime no siempre avisa.
+  void remove(String deviceId) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData([...current.where((d) => d.id != deviceId)]);
   }
 }
 

@@ -165,6 +165,7 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 - Bebés: `weigh_baby(p_baby_id)` ("Pesar ahora": copia `reported_state.weight_kg` del colchón al perfil); trigger `guard_baby_weight` impide escribir `babies.weight` por otra vía.
 - Detección (RF-12): `start_detection(p_device_id, p_baby_id, p_minutes default null)` (exige colchón propio, bebé activo y que no haya otro periodo vigente; registra `detection_started`) y `stop_detection()` (cierra el vigente; registra `detection_ended`). Errores: `mattress_not_linked`, `baby_not_found`, `invalid_duration`, `detection_already_active`, `no_active_detection`. Las sobrecargas viejas (`p_ends_at` / `p_period_id`) se borraron.
 - App → config: `set_lights(p_device_id, p_on, p_brightness, p_speed, p_minutes default null, p_keep_timer default false)`, `set_thresholds`.
+- Administración (2026-11-26): `reset_device_config(p_device_id)` copia `device_kinds.default_config` (solo `lights`, `cradle`, `feeder`); `unclaim_device(p_device_id)` cierra el periodo de detección vigente (con su `detection_ended`), vence comandos pendientes, revoca el token (`token_hash = 'revoked:…'`) y deja `owner_id = null`. El historial se conserva. Reusar el hardware = `provision_device` con **otro serial** (es único). `close_expired_detections` solo mira módulos que siguen con el mismo dueño (si no, `fill_device_context` rompería el job).
 - Mantenimiento: `expire_lights_timers` (job **pg_cron** `cm-expire-lights`, cada minuto).
 - Triggers: `bump_config_version`, `fill_device_context`, `evaluate_thresholds`, `create_alert_from_event`, `audit_devices`.
 
@@ -180,6 +181,7 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 ### Migraciones
 - Aplicadas en producción: `lights_cradle`, `lights_keep_timer` (una sola sobrecarga de `set_lights`), `baby_weight_from_mattress` (`babies.weight` nullable + `weigh_baby` + trigger `guard_baby_weight`), `push_alerts`, `detection_rpc`, `drop_legacy_detection_overloads` y `close_expired_detections` (job `cm-close-detections`: registra `detection_ended` al vencer un periodo; verificado con `list_migrations` el 2026-11-21).
 - Aplicadas el 2026-11-25 (verificado con `list_migrations` y consulta de solo lectura): `feeder_servo` (versión 20261126004600) y `room_camera` (20261126004606).
+- Aplicada el 2026-11-26: `device_admin` (versión 20261126211946; archivo `20261126000000_device_admin.sql`). Umbrales de fábrica de la cuna ya existían en `device_kinds`: 18–26 °C, 30–60 %.
   - `feeder` **ya existía** con `default_config` de la base inicial (`amount`, `target_temperature_c`, `duration_minutes`), sin `angle`/`seconds`: la app usa 90° / 5 s por defecto (`FeederRules`). `feeding_started` creado sin severidad.
   - `room`: tipo creado; bucket privado `captures` (solo JPEG ≤ 2 MB); política `captures_owner_read` en `storage.objects` (SELECT, `authenticated`, primera carpeta = `auth.uid()`). La tabla `captures`, `device_register_capture`, la cuota de 1 GB, la caducidad de 30 días y `storage_cleanup` ya existían.
   - Falta crear los módulos (el usuario, en el SQL Editor): `provision_device('feeder', 'SN-PROTO-FEEDER')` y `provision_device('room', 'SN-PROTO-ROOM')`.
@@ -192,7 +194,7 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 - **Dominio** (`features/devices/domain`): `Device` (`isOnline(now)` con ventana de **30 s**; `temperatureC`/`humidityPct` salen de `reportedState`), `DeviceCode` (normaliza y valida 16 caracteres), `LightsSettings`/`LightsRules`, `Thresholds` + `ThresholdsValidator` (acepta coma decimal) + `MetricLevel`, `DevicesRepository`, casos de uso (`ListDevices`, `ClaimDevice`, `SetLights`, `SetThresholds`).
 - **Datos**: `DeviceMapper`, `DevicesRemoteSource` (select, stream Realtime, RPCs), `DevicesRepositoryImpl`.
 - **Estado**: `DevicesNotifier` (carga inicial + suscripción Realtime + upsert), `deviceByIdProvider` (family), `nowProvider` (tick cada 10 s para recalcular "en línea").
-- **Controladores**: `ClaimDeviceController`; `DeviceActionsController` con cola **"el último gana"** para el slider de luces (evita saturar el RPC).
+- **Controladores**: `ClaimDeviceController`; `DeviceActionsController` con cola **"el último gana"** para el slider de luces (evita saturar el RPC); `DeviceAdminController` (restablecer / desvincular) usado por `DeviceMenuButton`, el menú ⋮ de la barra de cada pantalla de módulo. Al desvincular, el menú navega a Accesorios y llama a `forget` (quita el módulo de `DevicesNotifier`, porque Realtime no avisa cuando RLS deja de mostrarlo).
 - **Rutas**: `accessories` → `claim`, `lights/:id`, `cradle/:id`, `mattress/:id`, `feeder/:id`, `room/:id`.
 - **Registros** (RF-10, APP-005): feature `records`; pestaña Registros con Peso/Temperatura/Humedad (`readings_hourly`: promedio, mín y máx por hora) y Eventos (mismo filtro de bebé que Inicio), agrupados por día ("Hoy", "Ayer", fecha) y paginados de 50 en 50 con `.range()` (+ `RecordsRules.append` sin duplicados). Controladores `HourlyRecordsNotifier` (family por métrica) y `EventRecordsNotifier`; `recordsScopeProvider` (sesión + bebé activo) reinicia las listas. El dominio llama `RecordsBatch` a la página de resultados (la pantalla es `RecordsPage`). Ya no existe `ComingSoonTab`.
 - **Habitación**: feature `room` (`Capture`, `CapturesRepository` → `CapturesRepositoryImpl` con URLs firmadas de 1 h vía `createSignedUrlsResult`, `room_providers.dart` con `capturesProvider` family), `TakeSnapshot` + `DeviceActionsController.snapshot` en devices, `room_page.dart` (botón "Tomar foto", galería, recarga a los 8 s y con deslizar).
@@ -211,6 +213,7 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 | Alimentación (RF-25) | Código y migración en producción (2026-11-25); **falta** crear el módulo y probar con el servo |
 | Habitación (RF-32) | Código, migración y Edge Function v4 en producción (2026-11-25); **falta** crear el módulo y probar con la cámara (simulada y real) |
 | Fase 2 (perfiles de bebé) | **Validada por el usuario** el 2026-11-25 |
+| Restablecer / desvincular (APP-014, APP-003) | Migración `device_admin` aplicada y app lista el 2026-11-26 (`flutter test` 252/252); **falta** probar en el teléfono |
 | Push (RF-03) | **Verificado de punta a punta** el 2026-11-19: puente `--simulate alarm` → alerta `temperature_high` de la cuna → función `push` (`sent:1`) → notificación recibida en el teléfono |
 
 ### Checklist de primera ejecución

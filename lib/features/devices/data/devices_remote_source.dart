@@ -29,6 +29,9 @@ abstract interface class DevicesRemoteSource {
     required String command,
     Map<String, Object?> params = const {},
   });
+
+  Future<Map<String, dynamic>> resetConfig({required String deviceId});
+  Future<void> unclaim({required String deviceId});
 }
 
 class SupabaseDevicesRemoteSource implements DevicesRemoteSource {
@@ -118,5 +121,20 @@ class SupabaseDevicesRemoteSource implements DevicesRemoteSource {
       'command': command,
       'params': params,
     });
+  }
+
+  @override
+  Future<Map<String, dynamic>> resetConfig({required String deviceId}) async =>
+      _row(
+        await _client.rpc(
+          'reset_device_config',
+          params: {'p_device_id': deviceId},
+        ),
+      );
+
+  @override
+  Future<void> unclaim({required String deviceId}) async {
+    await _client
+        .rpc<void>('unclaim_device', params: {'p_device_id': deviceId});
   }
 }

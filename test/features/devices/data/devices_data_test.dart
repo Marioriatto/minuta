@@ -91,6 +91,18 @@ class FakeRemote implements DevicesRemoteSource {
     calls.add('command:$deviceId:$command:$params');
     _maybeThrow(null);
   }
+
+  @override
+  Future<Map<String, dynamic>> resetConfig({required String deviceId}) async {
+    calls.add('reset:$deviceId');
+    return _maybeThrow(row(kind: 'lights', config: {'on': false}));
+  }
+
+  @override
+  Future<void> unclaim({required String deviceId}) async {
+    calls.add('unclaim:$deviceId');
+    _maybeThrow(null);
+  }
 }
 
 void main() {
@@ -236,6 +248,26 @@ void main() {
         thresholds: const Thresholds(tempMin: 18, tempMax: 26, humMax: 60),
       );
       expect(remote.calls, ['thresholds:18.0:26.0:null:60.0']);
+    });
+
+    test('resetConfig devuelve el módulo con la configuración de fábrica',
+        () async {
+      final remote = FakeRemote();
+      final r = await DevicesRepositoryImpl(remote).resetConfig(deviceId: 'd1');
+      final device = (r as Ok<Device>).value;
+      expect(device.config, {'on': false});
+      expect(remote.calls.single, 'reset:d1');
+    });
+
+    test('unclaim de un módulo ajeno se traduce a NotFoundFailure', () async {
+      final remote = FakeRemote()
+        ..error = const sb.PostgrestException(
+          message: 'device_not_found',
+          code: 'P0002',
+        );
+      final r = await DevicesRepositoryImpl(remote).unclaim(deviceId: 'x');
+      expect((r as Err<void>).failure, isA<NotFoundFailure>());
+      expect(remote.calls.single, 'unclaim:x');
     });
   });
 }

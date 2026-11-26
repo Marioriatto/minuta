@@ -13,6 +13,7 @@ import '../../devices/devices_providers.dart';
 import '../../devices/domain/device.dart';
 import '../../devices/domain/thresholds.dart';
 import '../../devices/presentation/controllers/device_actions_controller.dart';
+import '../../devices/presentation/widgets/device_menu_button.dart';
 import '../../devices/presentation/widgets/device_presentation.dart';
 
 /// Cuna: temperatura y humedad ambiental en vivo y umbrales de alerta
@@ -70,7 +71,10 @@ class _CradlePageState extends ConsumerState<CradlePage> {
     final thresholds = Thresholds.fromConfig(device.config);
     final online = device.isOnline(now);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.cradleTitle)),
+      appBar: AppBar(
+        title: Text(l10n.cradleTitle),
+        actions: [DeviceMenuButton(device: device)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [

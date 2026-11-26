@@ -8,6 +8,7 @@ import 'package:colchon_minuta/features/devices/domain/lights_settings.dart';
 import 'package:colchon_minuta/features/devices/domain/thresholds.dart';
 import 'package:colchon_minuta/features/devices/presentation/controllers/claim_device_controller.dart';
 import 'package:colchon_minuta/features/devices/presentation/controllers/device_actions_controller.dart';
+import 'package:colchon_minuta/features/devices/presentation/controllers/device_admin_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -164,4 +165,77 @@ void main() {
       );
     });
   });
+
+  group('DeviceAdminController', () {
+    ProviderContainer withDevices(
+      FakeDevicesRepository repo,
+      List<Device> devices,
+    ) {
+      final c = ProviderContainer(
+        overrides: [
+          devicesRepositoryProvider.overrideWithValue(repo),
+          devicesProvider.overrideWith(() => _FixedDevicesNotifier(devices)),
+        ],
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    test('restablecer aplica la configuración devuelta', () async {
+      final lights = makeDevice(id: 'l1', config: const {'on': true});
+      final repo = FakeDevicesRepository();
+      final c = withDevices(repo, [lights]);
+      await c.read(devicesProvider.future);
+
+      await c.read(deviceAdminControllerProvider.notifier).resetConfig(lights);
+
+      expect(c.read(deviceAdminControllerProvider).done, DeviceAdminDone.reset);
+      expect(c.read(deviceByIdProvider('l1'))!.config, {'on': false});
+      expect(repo.calls.single, 'reset:l1');
+    });
+
+    test('desvincular avisa y forget lo quita de la lista', () async {
+      final cradle = makeDevice(id: 'c1', kind: DeviceKind.cradle);
+      final repo = FakeDevicesRepository();
+      final c = withDevices(repo, [cradle, makeDevice(id: 'l1')]);
+      await c.read(devicesProvider.future);
+      final notifier = c.read(deviceAdminControllerProvider.notifier);
+
+      await notifier.unclaim(cradle);
+      expect(
+        c.read(deviceAdminControllerProvider).done,
+        DeviceAdminDone.unclaimed,
+      );
+      // Sigue en la lista hasta que la pantalla navega y llama a forget.
+      expect(c.read(deviceByIdProvider('c1')), isNotNull);
+
+      notifier.forget('c1');
+      expect(c.read(deviceByIdProvider('c1')), isNull);
+      expect(c.read(deviceByIdProvider('l1')), isNotNull);
+      expect(c.read(deviceAdminControllerProvider).done, isNull);
+    });
+
+    test('si desvincular falla el módulo se queda', () async {
+      final cradle = makeDevice(id: 'c1', kind: DeviceKind.cradle);
+      final repo = FakeDevicesRepository()..failWith = const NetworkFailure();
+      final c = withDevices(repo, [cradle]);
+      await c.read(devicesProvider.future);
+
+      await c.read(deviceAdminControllerProvider.notifier).unclaim(cradle);
+
+      expect(
+        c.read(deviceAdminControllerProvider).failure,
+        isA<NetworkFailure>(),
+      );
+      expect(c.read(deviceByIdProvider('c1')), isNotNull);
+    });
+  });
+}
+
+class _FixedDevicesNotifier extends DevicesNotifier {
+  _FixedDevicesNotifier(this.devices);
+  final List<Device> devices;
+
+  @override
+  Future<List<Device>> build() async => devices;
 }

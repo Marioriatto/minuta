@@ -10,6 +10,7 @@ import '../../../core/ui/surface_card.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../devices/devices_providers.dart';
 import '../../devices/presentation/controllers/device_actions_controller.dart';
+import '../../devices/presentation/widgets/device_menu_button.dart';
 import '../domain/capture.dart';
 import '../room_providers.dart';
 
@@ -94,6 +95,7 @@ class _RoomPageState extends ConsumerState<RoomPage> {
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _refresh,
           ),
+          DeviceMenuButton(device: device),
         ],
       ),
       body: RefreshIndicator(

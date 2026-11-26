@@ -109,6 +109,21 @@ class FakeDevicesRepository implements DevicesRepository {
     if (failWith != null) return Err(failWith!);
     return const Ok<void>(null);
   }
+
+  @override
+  Future<Result<Device>> resetConfig({required String deviceId}) async {
+    calls.add('reset:$deviceId');
+    if (failWith != null) return Err(failWith!);
+    return Ok(makeDevice(id: deviceId, config: const {'on': false}));
+  }
+
+  @override
+  Future<Result<void>> unclaim({required String deviceId}) async {
+    calls.add('unclaim:$deviceId');
+    if (failWith != null) return Err(failWith!);
+    store.removeWhere((d) => d.id == deviceId);
+    return const Ok<void>(null);
+  }
 }
 
 /// Lista de módulos fija para pruebas de controladores (sin sesión ni red).

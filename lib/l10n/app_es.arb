@@ -10,9 +10,9 @@
   "stateEmptyDefault": "No hay nada que mostrar todavía.",
   "stateErrorTitle": "Algo salió mal",
   "stateOfflineTitle": "Sin conexión",
-  "stateOfflineMessage": "Revisa tu conexión a internet e inténtalo de nuevo.",
-  "offlineBanner": "Sin conexión. Algunas funciones no están disponibles.",
-  "errorNetwork": "No pudimos conectar con el servidor. Revisa tu conexión.",
+  "stateOfflineMessage": "Revisa tu internet.",
+  "offlineBanner": "Sin conexión.",
+  "errorNetwork": "Sin conexión al servidor.",
   "errorUnauthorized": "Tu sesión expiró o no es válida. Inicia sesión de nuevo.",
   "errorForbidden": "No tienes permiso para realizar esta acción.",
   "errorNotFound": "No encontramos lo que buscas.",
@@ -227,13 +227,13 @@
   },
   "feederStart": "Iniciar alimentación",
   "feederStartedMessage": "Alimentación iniciada: el biberón se moverá en unos segundos.",
-  "feederOfflineNote": "El módulo de alimentación no responde: conéctalo para poder iniciar la alimentación.",
+  "feederOfflineNote": "Alimentación sin conexión.",
   "deviceFeederReady": "Listo para alimentar",
   "roomTitle": "Habitación",
   "roomHelp": "Toma una foto con la cámara de la computadora donde corre el puente. Llega en unos segundos.",
   "roomTakePhoto": "Tomar foto",
   "roomPhotoRequested": "Foto pedida: aparecerá en la galería en unos segundos.",
-  "roomOfflineNote": "La habitación no responde: revisa que el puente esté encendido en la computadora.",
+  "roomOfflineNote": "Habitación sin conexión.",
   "roomGalleryTitle": "Fotos recientes",
   "roomGalleryEmpty": "Aún no hay fotos. Toca «Tomar foto».",
   "roomGalleryHint": "Las fotos se guardan 30 días.",
@@ -313,7 +313,7 @@
   "babyMenuWeigh": "Pesar ahora",
   "babyWeighedSnack": "Peso actualizado con el colchón",
   "errorMattressNotLinked": "Vincula el colchón en Ampliaciones para poder pesar al bebé.",
-  "errorMattressOffline": "El colchón no está en línea. Revisa que esté conectado y vuelve a intentar.",
+  "errorMattressOffline": "Colchón sin conexión.",
   "errorNoWeightReading": "El colchón no detecta peso. Acuesta al bebé y vuelve a intentar.",
   "settingsBabies": "Perfiles de bebé",
   "settingsBabiesSubtitle": "{count, plural, =1{1 perfil activo} other{{count} perfiles activos}}",
@@ -409,7 +409,7 @@
   "lightsTimerDialogLabel": "Minutos (1 a 720)",
   "lightsTimerDialogInvalid": "Escribe un número de 1 a 720.",
   "lightsTimerDialogConfirm": "Programar",
-  "lightsOfflineNote": "Sin conexión con las luces: los cambios se aplicarán cuando se reconecten.",
+  "lightsOfflineNote": "Luces sin conexión.",
   "cradleTitle": "Cuna",
   "cradleTemperature": "Temperatura",
   "cradleHumidity": "Humedad",
@@ -425,14 +425,14 @@
   "cradleHumMax": "Humedad máxima (%)",
   "cradleSave": "Guardar umbrales",
   "cradleSaved": "Umbrales guardados",
-  "cradleOfflineNote": "La cuna no responde desde hace un momento: los datos mostrados pueden no estar al día.",
+  "cradleOfflineNote": "Cuna sin conexión.",
   "thresholdErrorNotNumber": "Escribe un número.",
   "thresholdErrorRangeTemp": "Debe estar entre -20 y 60.",
   "thresholdErrorRangeHum": "Debe estar entre 0 y 100.",
   "thresholdErrorOrder": "El máximo debe ser mayor que el mínimo.",
   "mattressTitle": "Colchón",
   "mattressWeight": "Peso actual",
-  "mattressOfflineNote": "El colchón no responde desde hace un momento: puedes iniciar la detección, pero no habrá alertas hasta que se reconecte.",
+  "mattressOfflineNote": "Colchón sin conexión: sin alertas.",
   "deviceMattressReading": "{kg} kg",
   "@deviceMattressReading": {
     "placeholders": { "kg": { "type": "String" } }
@@ -469,5 +469,30 @@
   "detectionLoadError": "No pudimos cargar el estado de la detección.",
   "errorDetectionAlreadyActive": "Ya hay una detección activa. Detenla antes de iniciar otra.",
   "errorDetectionNotActive": "No hay ninguna detección activa.",
-  "errorDetectionNoBaby": "Elige o crea un perfil de bebé antes de iniciar la detección."
+  "errorDetectionNoBaby": "Elige o crea un perfil de bebé antes de iniciar la detección.",
+  "deviceMenuTooltip": "Más opciones",
+  "deviceResetMenu": "Restablecer valores de fábrica",
+  "deviceResetTitle": "¿Restablecer valores de fábrica?",
+  "deviceResetBody": "La configuración de {name} vuelve a la de fábrica.",
+  "@deviceResetBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceResetConfirm": "Restablecer",
+  "deviceResetDone": "Valores de fábrica restablecidos.",
+  "deviceUnclaimMenu": "Desvincular",
+  "deviceUnclaimTitle": "¿Desvincular {name}?",
+  "@deviceUnclaimTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceUnclaimBody": "Dejará de enviar datos a tu cuenta y su token quedará revocado. El historial se conserva. Para volver a usarlo hay que registrarlo de nuevo.",
+  "deviceUnclaimConfirm": "Desvincular",
+  "deviceUnclaimDone": "Módulo desvinculado."
 }

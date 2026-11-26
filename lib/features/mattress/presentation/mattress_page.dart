@@ -14,6 +14,7 @@ import '../../detection/domain/detection_period.dart';
 import '../../detection/presentation/detection_controller.dart';
 import '../../devices/devices_providers.dart';
 import '../../devices/domain/device.dart';
+import '../../devices/presentation/widgets/device_menu_button.dart';
 import '../../devices/presentation/widgets/device_presentation.dart';
 
 /// Colchón: peso actual y periodo de detección del bebé (RF-11, RF-12; APP-010).
@@ -72,7 +73,10 @@ class _MattressPageState extends ConsumerState<MattressPage> {
     final online = device.isOnline(now);
     final weight = device.weightKg;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.mattressTitle)),
+      appBar: AppBar(
+        title: Text(l10n.mattressTitle),
+        actions: [DeviceMenuButton(device: device)],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
