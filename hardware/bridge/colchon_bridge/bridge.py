@@ -24,7 +24,10 @@ TOY_RESULT_GRACE_S = 10      # margen para que llegue el G,… antes de darlo po
 
 
 def iso(epoch: float) -> str:
-    return datetime.fromtimestamp(int(epoch), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    """Hora UTC con milisegundos: permite medir la latencia de RNF-01 sin el
+    margen de ±1 s que dejaba truncar a segundos."""
+    moment = datetime.fromtimestamp(epoch, tz=timezone.utc)
+    return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def _parse_time(value: object) -> datetime | None:

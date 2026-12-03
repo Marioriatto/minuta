@@ -75,7 +75,7 @@ colchon_minuta/
 │  ├─ arduino/colchon_uno/colchon_uno.ino
 │  └─ bridge/                    # puente Python (COM → Supabase)
 │     ├─ colchon_bridge/{__main__,api,bridge,calibrate,config,links,logic,protocol}.py
-│     ├─ tests/                  # 59 tests
+│     ├─ tests/                  # 61 tests
 │     ├─ bridge.example.toml     # plantilla (sí va a git)
 │     └─ bridge.toml             # real, CON tokens (ignorado por git)
 ├─ supabase/
@@ -141,7 +141,7 @@ Sketches de prueba en `hardware/arduino/pruebas/` (pines v0.3.0, Monitor Serie 1
 - PC → Arduino: `LIGHT,<0|1>,<brillo 0-100>,<velocidad 0-100>`, `BUZ,<ms>`, `SERVO,<ángulo 0-180>,<s 1-30>`, `TOY,<s 1-1800>` (`TOY,0` termina), `TARE`, `RAW`, `CAL,<factor>`, `PING`.
 
 ### Lógica del puente
-- RNF-01: lo urgente (eventos y cruces de umbral) sube al instante; el resto, cada **2 s** si hay algo nuevo; poll cada **3 s**. Lecturas guardadas cada 10 s (`sample_interval_s`). Reintentos y buffer de **2000** lecturas.
+- RNF-01: lo urgente (eventos y cruces de umbral) sube al instante; el resto, cada **2 s** si hay algo nuevo; poll cada **3 s**. Las horas (`occurred_at`, `recorded_at`) van con **milisegundos** desde el 2026-12-03, para medir la latencia con `alerts.created_at` / `pushed_at` (consulta en la conversación del 2026-12-02: las 6 alertas que había eran anteriores a la subida urgente; `push_s` 0,41–0,52 s). Lecturas guardadas cada 10 s (`sample_interval_s`). Reintentos y buffer de **2000** lecturas.
 - Eventos `presence` / `movement` / `absence`; ausencia y movimiento solo con **periodo de detección abierto**.
 - Comandos de nube: `tare` (colchón), `buzz` (cuna), `feed` (alimentación: `params.angle`/`params.seconds` → `SERVO`, y evento `feeding_started`), `snapshot` (habitación: foto con OpenCV, `[camera] index` en `bridge.toml`, sube a `/capture` y confirma con `capture_id`; con `--simulate` usa una imagen fija "SIMULADA"). La app encola `buzz` y `feed` insertando en `commands` (RLS + trigger `commands_enforce_refs` validan dueño); botones "Hacer sonar la cuna" e "Iniciar alimentación". El token `feeder` en `bridge.toml` es opcional.
 - Juguete (token `toy`, opcional): comandos `play` (`params.seconds`, 120 por defecto, 1–1800 → `TOY`, evento `toy_game_started`) y `stop` (`TOY,0`). El `G` del Arduino genera `toy_game_ended` (`hits`, `misses`, `played_s`); `reported_state` lleva `playing`, `last_hits`, `last_misses`. Si el `G` no llega en duración + 10 s, se cierra con `interrupted: true`. **No** se usa el `H` para detectar reinicios: también responde a `PING`. `--simulate` también juega (1 acierto cada 4 s).

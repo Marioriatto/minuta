@@ -1,5 +1,5 @@
 from colchon_bridge.api import ApiError
-from colchon_bridge.bridge import Bridge
+from colchon_bridge.bridge import Bridge, iso
 from colchon_bridge.camera import SIMULATED_JPEG, CameraError, FakeCamera
 from colchon_bridge.config import Tuning
 from colchon_bridge.links import FakeLink
@@ -111,6 +111,21 @@ def test_snapshot_is_only_for_the_room():
     b.poll(force=True)
     assert cradle.acks[0][:2] == (25, "failed")
     assert not hasattr(cradle, "uploads")
+
+
+def test_iso_keeps_milliseconds_in_utc():
+    assert iso(1_800_000_000.0) == "2027-01-15T08:00:00.000Z"
+    assert iso(1_800_000_000.4567) == "2027-01-15T08:00:00.456Z"
+
+
+def test_event_time_has_milliseconds():
+    b, link, clock, apis = make()
+    clock.t = 1_800_000_000.25
+    link.inbox = ["R,5.84,24.1,50.0"]        # presencia => evento
+    b.process_serial()
+    ev = b.outbox["mattress"].events[0]
+    assert ev["occurred_at"] == "2027-01-15T08:00:00.250Z"
+    assert ev["dedupe_key"] == "mattress:presence_detected:1800000000"
 
 
 def test_readings_are_split_per_device_and_throttled():
