@@ -2,20 +2,65 @@
 
 ## 0. Alcance simplificado (decisión del 25-nov-2026) — esto es lo que se compra
 
-Todo cuelga de **un Arduino UNO por USB** (`colchon_uno.ino` v0.3.0) y del puente de Python en la PC.
+Todo cuelga de **un Arduino UNO por USB** (`colchon_uno.ino` v0.4.0) y del puente de Python en la PC.
 La cuna (DHT22, buzzer, 4 LED, 2 botones) ya está armada; ver `hardware_cuna.md`.
 
 | Módulo | Componentes | Requisitos |
 |---|---|---|
-| **Colchón** | 1 módulo **HX711** + 4 **celdas de carga de 10 kg** *half-bridge* (3 cables) + 2 tablas rígidas (MDF 9–12 mm) del tamaño de la base, con una celda en cada esquina | RF-11 |
+| **Colchón** | 1 módulo **HX711** + **1 celda de carga de barra** (4 cables, puente completo) montada en voladizo entre 2 tablas rígidas (MDF 9–12 mm). *Se armó con una sola celda en vez de las 4 half-bridge planeadas: es más simple y el firmware no cambia (2-dic-2026).* | RF-11 |
 | **Alimentación** | 1 **servo MG996R** (engranaje metálico, ~10 kg·cm; el SG90 no aguanta un biberón lleno) + **fuente de 5 V / 2 A** solo para el servo + capacitor de **470–1000 µF** + soporte o abrazadera para el biberón | RF-25 |
-| **Habitación** | Nada: se usa la **cámara de la computadora** desde el puente (entrega siguiente) | RF-32 |
+| **Habitación** | Nada: se usa la **cámara de la computadora** desde el puente | RF-32 |
+| **Juguete** | 3 pulsadores + 3 LED con 220 Ω (D9/D10/D13, botones A2/A3/A4) en el mismo UNO | RF-27, RF-28 |
 
-Conexiones (pines nuevos por el servo): `docs/hardware_protocolo.md` §1.
+Conexiones: `docs/hardware_protocolo.md` §1.
 
 **Fuera de alcance por decisión del equipo:** temperatura y cantidad del biberón (RF-23, RF-24), sensor de
-puerta y su grado de apertura (RF-31), detección de movimiento en la habitación (HAB-001) y todo el juguete
-(RF-27 a RF-30). Las secciones de abajo se conservan como investigación por si se retoman.
+puerta y su grado de apertura (RF-31), detección de movimiento en la habitación (HAB-001), brillo y
+movimiento del juguete (RF-29, RF-30). Las secciones de abajo se conservan como investigación por si se
+retoman.
+
+### 0.1 Energía del prototipo (CUNA-006, RF-15, SRS §2.4)
+
+Decisión (2-dic-2026): **dos entradas de 5 V, ambas de fuentes certificadas, y nada de red eléctrica en
+la cuna.** La "cuna" es la caja donde va el UNO; el colchón se alimenta desde ahí por el cable del HX711, así
+que dentro del colchón solo hay la celda de carga (sin baterías ni enchufes).
+
+```
+ Regleta con protección (un solo enchufe a la pared)
+   ├── PC del puente ──USB (5 V, ≤ 500 mA)──► Arduino UNO (caja de la cuna)
+   │                                           ├── HX711 ──cable de 4 hilos──► celda del colchón
+   │                                           ├── DHT22, 7 LED, buzzer, 5 botones
+   │                                           └── señal D12 ─────────────┐
+   └── Adaptador 5 V / 2 A certificado ──[PTC 2 A]──► servo MG996R ◄───────┘
+                                          + capacitor 470–1000 µF;  GND del adaptador unido al GND del UNO
+```
+
+**Consumo por la rama USB (estimación, no medido):**
+
+| Elemento | Corriente aprox. |
+|---|---|
+| Arduino UNO | ~50 mA |
+| HX711 + celda | ~2 mA |
+| DHT22 | ~1,5 mA (pico al medir) |
+| LED con 220 Ω a 5 V | ~14 mA cada uno; a la vez van encendidos como mucho 2 de las luces y 1 del juguete → ~45 mA |
+| Buzzer activo | ~30 mA |
+| **Total** | **~130 mA**, holgado frente a los 500 mA del USB |
+
+El UNO R3 original trae un **fusible reseteable de 500 mA** en la entrada USB (muchos clones también; vale la
+pena revisarlo en la placa): si algo se pone en corto, corta solo y protege el puerto de la PC.
+
+**Por qué el servo va aparte:** el MG996R puede pedir ~2,5 A al arrancar o si se traba. Por el USB del UNO
+eso reinicia la placa (y la balanza se descalibra al tarar de nuevo). Va con su adaptador de 5 V / 2 A, un
+**fusible reseteable (PTC) de ~2 A** en serie con el +5 V del servo y el capacitor para absorber los picos.
+Los GND tienen que estar unidos o la señal de D12 no funciona.
+
+**Aislamiento y protección (SRS §2.4):**
+- Solo 5 V dentro y alrededor de la cuna; los adaptadores quedan en la regleta, fuera del alcance del bebé.
+- Caja cerrada para el UNO y la protoboard; cables sujetos con bridas y sin conductores expuestos
+  (termorretráctil en las uniones soldadas de la celda y del HX711).
+- El servo y el biberón, fuera de la cuna; el colchón solo lleva la celda, debajo de una base rígida.
+- Regleta con interruptor y protección contra sobretensión: un solo enchufe a la pared para todo.
+- Sin alimentar nada a mano desde 110 V. No es un dispositivo médico (SRS §1.2).
 
 ---
 
