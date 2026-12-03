@@ -514,5 +514,41 @@
     }
   },
   "feederConfirm": "Iniciar",
-  "feederInProgress": "Alimentando…"
+  "feederInProgress": "Alimentando…",
+  "toyTitle": "Juguete",
+  "toyHelp": "Se enciende un botón al azar y el bebé tiene que presionarlo. Cada acierto enciende otro.",
+  "toyDurationLabel": "Duración del juego",
+  "toyMinutes": "{minutes} min",
+  "@toyMinutes": {
+    "placeholders": {
+      "minutes": {"type": "int"}
+    }
+  },
+  "toyStart": "Iniciar juego",
+  "toyStop": "Detener juego",
+  "toyPlaying": "Jugando…",
+  "toyStartedMessage": "Juego enviado: el juguete se encenderá en unos segundos.",
+  "toyStoppedMessage": "El juego se detendrá en unos segundos.",
+  "toyOfflineNote": "Juguete sin conexión.",
+  "toyConfirmTitle": "¿Iniciar juego?",
+  "toyConfirmBody": "El juguete jugará con el bebé durante {minutes} min.",
+  "@toyConfirmBody": {
+    "placeholders": {
+      "minutes": {"type": "int"}
+    }
+  },
+  "toyConfirm": "Iniciar",
+  "toyLastResultTitle": "Último juego",
+  "toyLastResult": "{hits} aciertos · {misses} fallos",
+  "@toyLastResult": {
+    "placeholders": {
+      "hits": {"type": "int"},
+      "misses": {"type": "int"}
+    }
+  },
+  "toyNoResult": "Todavía no hay juegos terminados.",
+  "deviceToyReady": "Listo para jugar",
+  "deviceToyPlaying": "Jugando",
+  "eventToyGameStarted": "Inició un juego del juguete",
+  "eventToyGameEnded": "Terminó un juego del juguete"
 }

@@ -135,6 +135,37 @@ void main() {
       expect(repo.calls.single, 'tare:m1');
     });
 
+    test('iniciar y detener el juego del juguete avisan', () async {
+      final repo = FakeDevicesRepository();
+      final c = _container(repo);
+      final notifier = c.read(deviceActionsControllerProvider.notifier);
+      final toy = makeDevice(id: 't1', kind: DeviceKind.toy);
+      await notifier.playToy(toy, minutes: 2);
+      expect(
+        c.read(deviceActionsControllerProvider).done,
+        DeviceActionDone.toyPlay,
+      );
+      await notifier.stopToy(toy);
+      expect(
+        c.read(deviceActionsControllerProvider).done,
+        DeviceActionDone.toyStop,
+      );
+      expect(repo.calls, ['play:t1:120', 'stop:t1']);
+    });
+
+    test('una duración inválida queda como error de validación', () async {
+      final repo = FakeDevicesRepository();
+      final c = _container(repo);
+      await c
+          .read(deviceActionsControllerProvider.notifier)
+          .playToy(makeDevice(id: 't1', kind: DeviceKind.toy), minutes: 7);
+      expect(
+        c.read(deviceActionsControllerProvider).failure,
+        isA<ValidationFailure>(),
+      );
+      expect(repo.calls, isEmpty);
+    });
+
     test('tomar foto encola el comando y avisa', () async {
       final repo = FakeDevicesRepository();
       final c = _container(repo);

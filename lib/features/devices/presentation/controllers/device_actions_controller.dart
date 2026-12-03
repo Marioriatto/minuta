@@ -7,7 +7,16 @@ import '../../domain/device.dart';
 import '../../domain/lights_settings.dart';
 import '../../domain/thresholds.dart';
 
-enum DeviceActionDone { lights, thresholds, buzz, feed, snapshot, tare }
+enum DeviceActionDone {
+  lights,
+  thresholds,
+  buzz,
+  feed,
+  snapshot,
+  tare,
+  toyPlay,
+  toyStop,
+}
 
 @immutable
 class DeviceActionState {
@@ -78,6 +87,28 @@ class DeviceActionsController extends Notifier<DeviceActionState> {
     if (_disposed) return;
     state = result.when(
       ok: (_) => const DeviceActionState(done: DeviceActionDone.feed),
+      err: (failure) => DeviceActionState(failure: failure),
+    );
+  }
+
+  /// Iniciar un juego del juguete de [minutes] minutos (RF-28).
+  Future<void> playToy(Device toy, {required int minutes}) async {
+    state = const DeviceActionState(busy: true);
+    final result = await ref.read(startToyGameProvider)(toy, minutes: minutes);
+    if (_disposed) return;
+    state = result.when(
+      ok: (_) => const DeviceActionState(done: DeviceActionDone.toyPlay),
+      err: (failure) => DeviceActionState(failure: failure),
+    );
+  }
+
+  /// Detener el juego en curso del juguete.
+  Future<void> stopToy(Device toy) async {
+    state = const DeviceActionState(busy: true);
+    final result = await ref.read(stopToyGameProvider)(toy);
+    if (_disposed) return;
+    state = result.when(
+      ok: (_) => const DeviceActionState(done: DeviceActionDone.toyStop),
       err: (failure) => DeviceActionState(failure: failure),
     );
   }

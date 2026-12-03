@@ -38,6 +38,12 @@ final buzzCradleProvider = Provider<BuzzCradle>(
 final startFeedingProvider = Provider<StartFeeding>(
   (ref) => StartFeeding(ref.watch(devicesRepositoryProvider)),
 );
+final startToyGameProvider = Provider<StartToyGame>(
+  (ref) => StartToyGame(ref.watch(devicesRepositoryProvider)),
+);
+final stopToyGameProvider = Provider<StopToyGame>(
+  (ref) => StopToyGame(ref.watch(devicesRepositoryProvider)),
+);
 final takeSnapshotProvider = Provider<TakeSnapshot>(
   (ref) => TakeSnapshot(ref.watch(devicesRepositoryProvider)),
 );

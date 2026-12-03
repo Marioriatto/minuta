@@ -26,6 +26,7 @@ import '../../features/room/presentation/room_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../../features/shell/presentation/app_shell.dart';
 import '../../features/shell/presentation/splash_page.dart';
+import '../../features/toy/presentation/toy_page.dart';
 import '../app_gate.dart';
 
 const _publicRoutes = {
@@ -193,6 +194,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'room/:id',
                     builder: (_, state) => RoomPage(
+                      deviceId: state.pathParameters['id']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'toy/:id',
+                    builder: (_, state) => ToyPage(
                       deviceId: state.pathParameters['id']!,
                     ),
                   ),

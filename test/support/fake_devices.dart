@@ -104,6 +104,23 @@ class FakeDevicesRepository implements DevicesRepository {
   }
 
   @override
+  Future<Result<void>> playToy({
+    required String deviceId,
+    required int seconds,
+  }) async {
+    calls.add('play:$deviceId:$seconds');
+    if (failWith != null) return Err(failWith!);
+    return const Ok<void>(null);
+  }
+
+  @override
+  Future<Result<void>> stopToy({required String deviceId}) async {
+    calls.add('stop:$deviceId');
+    if (failWith != null) return Err(failWith!);
+    return const Ok<void>(null);
+  }
+
+  @override
   Future<Result<void>> snapshot({required String deviceId}) async {
     calls.add('snapshot:$deviceId');
     if (failWith != null) return Err(failWith!);

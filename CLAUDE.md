@@ -200,7 +200,8 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 - **Datos**: `DeviceMapper`, `DevicesRemoteSource` (select, stream Realtime, RPCs), `DevicesRepositoryImpl`.
 - **Estado**: `DevicesNotifier` (carga inicial + suscripción Realtime + upsert), `deviceByIdProvider` (family), `nowProvider` (tick cada 10 s para recalcular "en línea").
 - **Controladores**: `ClaimDeviceController`; `DeviceActionsController` con cola **"el último gana"** para el slider de luces (evita saturar el RPC); `DeviceAdminController` (restablecer / desvincular) usado por `DeviceMenuButton`, el menú ⋮ de la barra de cada pantalla de módulo. Al desvincular, el menú navega a Accesorios y llama a `forget` (quita el módulo de `DevicesNotifier`, porque Realtime no avisa cuando RLS deja de mostrarlo).
-- **Rutas**: `accessories` → `claim`, `lights/:id`, `cradle/:id`, `mattress/:id`, `feeder/:id`, `room/:id`.
+- **Rutas**: `accessories` → `claim`, `lights/:id`, `cradle/:id`, `mattress/:id`, `feeder/:id`, `room/:id`, `toy/:id`.
+- **Juguete** (2026-12-02): `ToyRules` (duraciones 1/2/5/10 min, 2 por defecto; no se guardan en el módulo) y `ToyStatus` (`playing`, `last_hits`, `last_misses` de `reported_state`; resultado solo si vienen los dos), casos de uso `StartToyGame` / `StopToyGame` (comandos `play` con `seconds` y `stop`), `DeviceActionsController.playToy` / `stopToy`, `features/toy/presentation/toy_page.dart` (chips, confirmación, "Jugando…" + Detener, tarjeta "Último juego"). "Jugando" solo se muestra con el módulo en línea. Eventos `toy_game_started` / `toy_game_ended` con texto en Inicio y Registros (los viejos `toy_session_*` siguen mapeados).
 - **Registros** (RF-10, APP-005): feature `records`; pestaña Registros con Peso/Temperatura/Humedad (`readings_hourly`: promedio, mín y máx por hora) y Eventos (mismo filtro de bebé que Inicio), agrupados por día ("Hoy", "Ayer", fecha) y paginados de 50 en 50 con `.range()` (+ `RecordsRules.append` sin duplicados). Controladores `HourlyRecordsNotifier` (family por métrica) y `EventRecordsNotifier`; `recordsScopeProvider` (sesión + bebé activo) reinicia las listas. El dominio llama `RecordsBatch` a la página de resultados (la pantalla es `RecordsPage`). Ya no existe `ComingSoonTab`.
 - **Habitación**: feature `room` (`Capture`, `CapturesRepository` → `CapturesRepositoryImpl` con URLs firmadas de 1 h vía `createSignedUrlsResult`, `room_providers.dart` con `capturesProvider` family), `TakeSnapshot` + `DeviceActionsController.snapshot` en devices, `room_page.dart` (botón "Tomar foto", galería, recarga a los 8 s y con deslizar).
 - **Alimentación**: `FeederSettings`/`FeederRules` (ángulo 10–180°, 1–30 s; fábrica 90°/5 s), caso de uso `StartFeeding`, `DeviceActionsController.feed`, `features/feeder/presentation/feeder_page.dart`.
@@ -220,7 +221,7 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 | Fase 2 (perfiles de bebé) | **Validada por el usuario** el 2026-11-25 |
 | Restablecer / desvincular (APP-014, APP-003) | Migración `device_admin` aplicada y app lista el 2026-11-26; **falta** probar en el teléfono |
 | Tarar y confirmar alimentación (CM-69, CM-99) | App lista el 2026-11-26 (`flutter test` 260/260): "Tarar" en el colchón (en línea y sin detección, con confirmación, comando `tare`); alimentación con confirmación y "Alimentando…" durante 3 s + duración (`FeederRules.inProgressFor`, estimado); **falta** probar en el teléfono |
-| Juguete (RF-27, RF-28) | Firmware v0.4.0 compila, puente con 59/59 tests (2026-12-02); migración `toy_game` **aplicada** (2026-12-02); falta crear el módulo; **sin pantalla en la app** (se inicia con un `insert` en `commands`, ver la migración); sin probar con hardware |
+| Juguete (RF-27, RF-28) | Firmware v0.4.0 compila, puente con 59/59 tests (2026-12-02); migración `toy_game` **aplicada** (2026-12-02); pantalla en la app lista (`flutter analyze` sin avisos, `flutter test` 268/268 el 2026-12-02); **falta** crear el módulo, probar en el teléfono y con hardware |
 | Push (RF-03) | **Verificado de punta a punta** el 2026-11-19: puente `--simulate alarm` → alerta `temperature_high` de la cuna → función `push` (`sent:1`) → notificación recibida en el teléfono |
 
 ### Checklist de primera ejecución
@@ -249,12 +250,12 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 | RF-10 / APP-005 registros por tipo | `features/records` (`RecordsPage`, `records_controllers.dart`, `RecordsRepositoryImpl`) sobre `readings_hourly` y `events` |
 | RF-32 / HAB-003 foto de la habitación (bajo demanda) | `room_page.dart`, `TakeSnapshot`, `capturesProvider`, comando `snapshot`, `Bridge._snapshot` + `camera.py` (OpenCV), ruta `/capture`, migración `room_camera` |
 | RF-25 / APP-006 iniciar alimentación (servo) | `feeder_page.dart`, `StartFeeding`, comando `feed`, `Bridge._feed`, `SERVO` en firmware, migración `feeder_servo` |
-| RF-27 / RF-28 (JUG-001, JUG-002) juego del juguete | `toyUpdate()` en `colchon_uno.ino`, `TOY` / `G`, `Bridge._play` / `_toy_ended`, comandos `play` / `stop`, migración `toy_game` (app pendiente) |
+| RF-27 / RF-28 (JUG-001, JUG-002) juego del juguete | `toyUpdate()` en `colchon_uno.ino`, `TOY` / `G`, `Bridge._play` / `_toy_ended`, comandos `play` / `stop`, migración `toy_game`, `toy_page.dart`, `StartToyGame` / `StopToyGame`, `ToyStatus` |
 | Seguridad / secretos | Token por módulo, RLS, `bridge.toml` ignorado |
 
 ## 10. Pendiente y riesgos
 
-**Siguiente:** crear el módulo `toy` y hacer la pantalla del juguete en la app (duración + iniciar/detener + último resultado); crear los módulos `feeder` y `room` (SQL Editor), vincularlos en la app y probar servo y cámara; probar con el hardware real (sin `--simulate`); confirmar *leaked password protection* (solo plan Pro); Figma si se aportan diseños.
+**Siguiente:** crear el módulo `toy`, vincularlo y probar el juego en el teléfono; crear los módulos `feeder` y `room` (SQL Editor), vincularlos en la app y probar servo y cámara; probar con el hardware real (sin `--simulate`); confirmar *leaked password protection* (solo plan Pro); Figma si se aportan diseños.
 
 **Backlog:** en Jira, proyecto **CM** (10 épicas, 32 historias, 75 subtareas, 139 puntos). Detalle y mapeo en `docs/backlog.md` (estados actualizados el 2026-11-25; **Jira aún no**).
 

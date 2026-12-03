@@ -4,6 +4,7 @@ import 'package:colchon_minuta/features/devices/domain/device.dart';
 import 'package:colchon_minuta/features/devices/domain/devices_use_cases.dart';
 import 'package:colchon_minuta/features/devices/domain/feeder_settings.dart';
 import 'package:colchon_minuta/features/devices/domain/lights_settings.dart';
+import 'package:colchon_minuta/features/devices/domain/toy_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_devices.dart';
@@ -63,6 +64,63 @@ void main() {
       final repo = FakeDevicesRepository();
       await StartFeeding(repo)(makeDevice(id: 'f1', kind: DeviceKind.feeder));
       expect(repo.calls, ['feed:f1:90:5']);
+    });
+  });
+
+  group('StartToyGame / StopToyGame', () {
+    Object? failureOf(Result<void> r) => r.when(ok: (_) => null, err: (f) => f);
+
+    test('solo el juguete y con una duración ofrecida', () async {
+      final repo = FakeDevicesRepository();
+      final feeder = makeDevice(kind: DeviceKind.feeder);
+      final toy = makeDevice(id: 't1', kind: DeviceKind.toy);
+      expect(
+        failureOf(await StartToyGame(repo)(feeder, minutes: 2)),
+        isA<ValidationFailure>(),
+      );
+      expect(
+        failureOf(await StartToyGame(repo)(toy, minutes: 3)),
+        isA<ValidationFailure>(),
+      );
+      expect(
+        failureOf(await StopToyGame(repo)(feeder)),
+        isA<ValidationFailure>(),
+      );
+      expect(repo.calls, isEmpty);
+    });
+
+    test('convierte los minutos a segundos y detiene', () async {
+      final repo = FakeDevicesRepository();
+      final toy = makeDevice(id: 't1', kind: DeviceKind.toy);
+      expect(failureOf(await StartToyGame(repo)(toy, minutes: 5)), isNull);
+      expect(failureOf(await StopToyGame(repo)(toy)), isNull);
+      expect(repo.calls, ['play:t1:300', 'stop:t1']);
+    });
+  });
+
+  group('ToyStatus', () {
+    test('lee playing y el último resultado', () {
+      final s = ToyStatus.fromReportedState(
+        {'playing': true, 'last_hits': 14, 'last_misses': 2},
+      );
+      expect(s.playing, isTrue);
+      expect(s.hasResult, isTrue);
+      expect((s.lastHits, s.lastMisses), (14, 2));
+    });
+
+    test('sin datos o con datos incompletos no hay resultado', () {
+      expect(ToyStatus.fromReportedState(const {}).playing, isFalse);
+      expect(ToyStatus.fromReportedState(const {}).hasResult, isFalse);
+      final partial = ToyStatus.fromReportedState(
+        {'playing': 'sí', 'last_hits': 3, 'last_misses': -1},
+      );
+      expect(partial.playing, isFalse);
+      expect(partial.hasResult, isFalse);
+    });
+
+    test('las duraciones ofrecidas incluyen la de fábrica', () {
+      expect(ToyRules.isValidMinutes(ToyRules.defaultMinutes), isTrue);
+      expect(ToyRules.durationsMinutes, [1, 2, 5, 10]);
     });
   });
 

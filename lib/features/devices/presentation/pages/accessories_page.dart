@@ -11,6 +11,7 @@ import '../../../../l10n/generated/app_localizations.dart';
 import '../../devices_providers.dart';
 import '../../domain/device.dart';
 import '../../domain/lights_settings.dart';
+import '../../domain/toy_settings.dart';
 import '../widgets/device_presentation.dart';
 
 /// Pestaña Ampliaciones: módulos vinculados y acceso a sus funciones (RF-08).
@@ -119,6 +120,12 @@ class _DeviceTile extends StatelessWidget {
         return l10n.deviceFeederReady;
       case DeviceKind.room:
         return l10n.deviceRoomReady;
+      case DeviceKind.toy:
+        // "Jugando" solo con conexión: sin puente, `playing` puede ser viejo.
+        return device.isOnline(now) &&
+                ToyStatus.fromReportedState(device.reportedState).playing
+            ? l10n.deviceToyPlaying
+            : l10n.deviceToyReady;
       default:
         return l10n.deviceSoon;
     }
@@ -130,6 +137,7 @@ class _DeviceTile extends StatelessWidget {
         DeviceKind.lights => AppRoutes.accessoriesLights(device.id),
         DeviceKind.feeder => AppRoutes.accessoriesFeeder(device.id),
         DeviceKind.room => AppRoutes.accessoriesRoom(device.id),
+        DeviceKind.toy => AppRoutes.accessoriesToy(device.id),
         _ => null,
       };
 

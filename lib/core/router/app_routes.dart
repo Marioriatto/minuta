@@ -25,6 +25,7 @@ abstract final class AppRoutes {
   static String accessoriesMattress(String id) => '/accessories/mattress/$id';
   static String accessoriesFeeder(String id) => '/accessories/feeder/$id';
   static String accessoriesRoom(String id) => '/accessories/room/$id';
+  static String accessoriesToy(String id) => '/accessories/toy/$id';
   static const settings = '/settings';
   static const settingsPermissions = '/settings/permissions';
   static const settingsBabies = '/settings/babies';

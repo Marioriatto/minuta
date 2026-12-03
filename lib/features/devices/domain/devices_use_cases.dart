@@ -6,6 +6,7 @@ import 'devices_repository.dart';
 import 'feeder_settings.dart';
 import 'lights_settings.dart';
 import 'thresholds.dart';
+import 'toy_settings.dart';
 
 class ListDevices {
   const ListDevices(this._repo);
@@ -79,6 +80,36 @@ class StartFeeding {
       angle: settings.angle,
       seconds: settings.seconds,
     );
+  }
+}
+
+/// Iniciar un juego del juguete (RF-27, RF-28) de [minutes] minutos, una de
+/// las duraciones de [ToyRules.durationsMinutes].
+class StartToyGame {
+  const StartToyGame(this._repo);
+  final DevicesRepository _repo;
+
+  Future<Result<void>> call(Device device, {required int minutes}) {
+    if (device.kind != DeviceKind.toy || !ToyRules.isValidMinutes(minutes)) {
+      return Future.value(const Err(ValidationFailure()));
+    }
+    return _repo.playToy(
+      deviceId: device.id,
+      seconds: ToyRules.secondsFor(minutes),
+    );
+  }
+}
+
+/// Detener el juego en curso del juguete.
+class StopToyGame {
+  const StopToyGame(this._repo);
+  final DevicesRepository _repo;
+
+  Future<Result<void>> call(Device device) {
+    if (device.kind != DeviceKind.toy) {
+      return Future.value(const Err(ValidationFailure()));
+    }
+    return _repo.stopToy(deviceId: device.id);
   }
 }
 

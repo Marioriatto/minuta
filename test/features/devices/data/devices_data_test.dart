@@ -235,6 +235,17 @@ void main() {
       expect(remote.calls.single, 'command:f1:feed:{angle: 90, seconds: 5}');
     });
 
+    test('playToy y stopToy encolan play con segundos y stop', () async {
+      final remote = FakeRemote();
+      final repo = DevicesRepositoryImpl(remote);
+      await repo.playToy(deviceId: 't1', seconds: 120);
+      await repo.stopToy(deviceId: 't1');
+      expect(remote.calls, [
+        'command:t1:play:{seconds: 120}',
+        'command:t1:stop:{}',
+      ]);
+    });
+
     test('tare encola el comando tare sin parámetros', () async {
       final remote = FakeRemote();
       await DevicesRepositoryImpl(remote).tare(deviceId: 'm1');

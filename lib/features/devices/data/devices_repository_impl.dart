@@ -89,6 +89,24 @@ class DevicesRepositoryImpl implements DevicesRepository {
       );
 
   @override
+  Future<Result<void>> playToy({
+    required String deviceId,
+    required int seconds,
+  }) =>
+      runCatching<void>(
+        () => _remote.sendCommand(
+          deviceId: deviceId,
+          command: 'play',
+          params: {'seconds': seconds},
+        ),
+      );
+
+  @override
+  Future<Result<void>> stopToy({required String deviceId}) => runCatching<void>(
+        () => _remote.sendCommand(deviceId: deviceId, command: 'stop'),
+      );
+
+  @override
   Future<Result<void>> snapshot({required String deviceId}) =>
       runCatching<void>(
         () => _remote.sendCommand(deviceId: deviceId, command: 'snapshot'),

@@ -91,7 +91,9 @@ class ActivityEvent {
           ActivityCategory.feeding,
         'toy_motion' ||
         'toy_session_started' ||
-        'toy_session_ended' =>
+        'toy_session_ended' ||
+        'toy_game_started' ||
+        'toy_game_ended' =>
           ActivityCategory.toy,
         'door_opened' || 'room_motion' => ActivityCategory.room,
         _ => ActivityCategory.other,

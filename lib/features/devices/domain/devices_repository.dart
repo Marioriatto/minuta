@@ -34,6 +34,16 @@ abstract interface class DevicesRepository {
     required int seconds,
   });
 
+  /// Inicia un juego del juguete de [seconds] s (RF-28). El puente lo recoge
+  /// en su siguiente consulta y manda `TOY` al Arduino.
+  Future<Result<void>> playToy({
+    required String deviceId,
+    required int seconds,
+  });
+
+  /// Detiene el juego en curso del juguete.
+  Future<Result<void>> stopToy({required String deviceId});
+
   /// Pide una foto de la habitación (RF-32). El puente la toma con la cámara de
   /// la PC en su siguiente consulta y la sube; aparece en la galería.
   Future<Result<void>> snapshot({required String deviceId});
