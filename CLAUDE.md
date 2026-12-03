@@ -255,9 +255,9 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 
 ## 10. Pendiente y riesgos
 
-**Siguiente:** crear el módulo `toy`, vincularlo y probar el juego en el teléfono; crear los módulos `feeder` y `room` (SQL Editor), vincularlos en la app y probar servo y cámara; probar con el hardware real (sin `--simulate`); confirmar *leaked password protection* (solo plan Pro); Figma si se aportan diseños.
+**Siguiente:** crear el módulo `toy`, vincularlo y probar el juego en el teléfono; crear los módulos `feeder` y `room` (SQL Editor), vincularlos en la app y probar servo y cámara; probar con el hardware real (sin `--simulate`) y cerrar en Jira las subtareas de prueba; Figma si se aportan diseños.
 
-**Backlog:** en Jira, proyecto **CM** (10 épicas, 32 historias, 75 subtareas, 139 puntos). Detalle y mapeo en `docs/backlog.md` (estados actualizados el 2026-11-25; **Jira aún no**).
+**Backlog:** en Jira, proyecto **CM** (10 épicas, 35 historias). Sincronizado el 2026-12-02 (`docs/backlog.md`): solo quedan abiertas las pruebas con hardware y teléfono (CM-57, 59, 67, 68, 76–80, 82, 90 y la historia RNF-01, CM-118). Lo fuera de alcance quedó en Done con la etiqueta `fuera-de-alcance` (el proyecto no tiene estado "Won't do"); *leaked password protection* marcada `no-aplica` (plan gratuito).
 
 **Riesgos:** firmware v0.3.1 (peso sin bloquear) sin probar con el HX711 real; el resultado de los tests de Claude Code en paralelo es desconocido.
 
