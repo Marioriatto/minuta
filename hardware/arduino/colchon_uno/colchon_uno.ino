@@ -1,9 +1,10 @@
 /*
   Colchón Minuta — prototipo con Arduino UNO (USB hacia la PC).
   Colchón (peso, HX711), cuna (temperatura y humedad: DHT22 o AHT20), luces
-  (4 LED con brillo), buzzer, dos botones y alimentación (servo que inclina el
-  biberón, RF-25). No habla con Internet: el puente de Python (hardware/bridge)
-  lee este puerto serie. Protocolo: docs/hardware_protocolo.md
+  (4 LED con brillo), buzzer, dos botones, alimentación (servo que inclina el
+  biberón, RF-25) y juguete (3 botones con luz, RF-27/RF-28). No habla con
+  Internet: el puente de Python (hardware/bridge) lee este puerto serie.
+  Protocolo: docs/hardware_protocolo.md
 
   Librerías (Administrar bibliotecas): "HX711" de Bogdan Necula, "Servo"
   (viene con el IDE) y, según el sensor elegido abajo:
@@ -22,11 +23,16 @@
             Capacitor de 470-1000 µF entre +5V y GND de la fuente del servo.
   La librería Servo usa el Timer1 y anula el PWM de D9/D10: por eso los LED ya
   no van ahí. Si el buzzer toma más de 20 mA, usa un 2N2222 + 1 kΩ.
+    Juguete (v0.4.0, solo con DHT22: el AHT20 ocupa A4):
+      LED J1/J2/J3  D9, D10, D13 -> 220 ohm -> LED -> GND  (solo encendido/apagado)
+      Botón J1/J2/J3 A2, A3, A4 y GND (INPUT_PULLUP)
 */
 // Sensor de ambiente: 1 = DHT22 (en D7), 0 = AHT20 (I2C).
 #ifndef USE_DHT22
 #define USE_DHT22 1
 #endif
+// Juguete: necesita A4, que el AHT20 usa como SDA. Con AHT20 queda apagado.
+#define USE_TOY USE_DHT22
 
 #include <EEPROM.h>
 #include <HX711.h>
@@ -38,7 +44,7 @@
 #include <Adafruit_AHTX0.h>
 #endif
 
-const char FW_VERSION[] = "0.3.1";  // 0.3.1: peso sin bloquear (promedio móvil)
+const char FW_VERSION[] = "0.4.0";  // 0.4.0: juguete (3 botones con luz)
 const long BAUD = 115200;
 
 const uint8_t PIN_HX_DT = 2, PIN_HX_SCK = A1;
@@ -91,6 +97,22 @@ unsigned long lastLightStep = 0;
 bool btnState[2] = {false, false};
 unsigned long btnChanged[2] = {0, 0};
 
+#if USE_TOY
+// Juguete (RF-27, RF-28): se enciende un LED al azar y el bebé presiona su
+// botón. Acierto = otro LED; botón equivocado = fallo. Si nadie presiona en
+// TOY_LIGHT_MS, la luz salta a otro botón (no cuenta como fallo).
+const uint8_t PIN_TOY_LED[3] = {9, 10, 13};  // digitales: D9/D10 sin PWM por el servo
+const uint8_t PIN_TOY_BTN[3] = {A2, A3, A4};
+const unsigned long TOY_MAX_SECONDS = 1800;
+const unsigned long TOY_LIGHT_MS = 3000;
+bool toyActive = false;
+unsigned long toyEndsAt = 0, toyLitAt = 0;
+uint8_t toyLit = 0;
+unsigned int toyHits = 0, toyMisses = 0;
+bool toyBtnState[3] = {false, false, false};
+unsigned long toyBtnChanged[3] = {0, 0, 0};
+#endif
+
 void saveScale(float f) {
   EEPROM.update(EE_MAGIC_ADDR, EE_MAGIC);
   EEPROM.put(EE_SCALE_ADDR, f);
@@ -127,6 +149,66 @@ void updateLights() {
     drawLights();
   }
 }
+
+#if USE_TOY
+void toyShow() {
+  for (uint8_t i = 0; i < 3; i++)
+    digitalWrite(PIN_TOY_LED[i], toyActive && i == toyLit ? HIGH : LOW);
+}
+
+// Enciende otro botón (nunca el mismo dos veces seguidas).
+void toyNext() {
+  toyLit = (toyLit + 1 + random(2)) % 3;
+  toyLitAt = millis();
+  toyShow();
+}
+
+// Fin del juego (por tiempo, por TOY,0 o al empezar otro): G,<aciertos>,<fallos>
+void toyStop() {
+  if (!toyActive) return;
+  toyActive = false;
+  toyShow();
+  Serial.print(F("G,"));
+  Serial.print(toyHits);
+  Serial.print(',');
+  Serial.println(toyMisses);
+}
+
+void toyStart(unsigned long secs) {
+  toyStop();
+  if (secs == 0) return;
+  toyHits = toyMisses = 0;
+  toyActive = true;
+  toyEndsAt = millis() + min(secs, TOY_MAX_SECONDS) * 1000UL;
+  toyNext();
+}
+
+void toyUpdate() {
+  if (!toyActive) return;
+  if ((long)(millis() - toyEndsAt) >= 0) {
+    toyStop();
+    return;
+  }
+  if (millis() - toyLitAt >= TOY_LIGHT_MS) toyNext();
+  for (uint8_t i = 0; i < 3; i++) {
+    bool pressed = digitalRead(PIN_TOY_BTN[i]) == LOW;
+    if (pressed == toyBtnState[i] || millis() - toyBtnChanged[i] <= DEBOUNCE_MS) continue;
+    toyBtnChanged[i] = millis();
+    toyBtnState[i] = pressed;
+    if (!pressed) continue;
+    if (i == toyLit) {
+      toyHits++;
+      if (!buzzUntil) {  // pitido corto de premio, sin pisar una alarma de la cuna
+        digitalWrite(PIN_BUZZER, HIGH);
+        buzzUntil = millis() + 60;
+      }
+      toyNext();
+    } else {
+      toyMisses++;
+    }
+  }
+}
+#endif
 
 void sendHello() {
   Serial.print(F("H,"));
@@ -218,6 +300,14 @@ void handleCommand(char *line) {
       servoReturnAt = millis() + secs * 1000UL;
       Serial.println(F("K,SERVO"));
     }
+  } else if (!strcmp(line, "TOY")) {
+    // TOY,<segundos 1-1800>: empieza el juego; TOY,0 lo termina.
+#if USE_TOY
+    toyStart(arg ? strtoul(arg, NULL, 10) : 0);
+    Serial.println(F("K,TOY"));
+#else
+    Serial.println(F("E,toy_disabled"));
+#endif
   } else if (!hxOk && (!strcmp(line, "TARE") || !strcmp(line, "RAW") ||
                        !strcmp(line, "CAL"))) {
     // Sin HX711, tare/get_value esperarían para siempre: se responde error.
@@ -289,6 +379,14 @@ void setup() {
   pinMode(PIN_BUZZER, OUTPUT);
   digitalWrite(PIN_BUZZER, LOW);
   for (uint8_t i = 0; i < 2; i++) pinMode(PIN_BTN[i], INPUT_PULLUP);
+#if USE_TOY
+  for (uint8_t i = 0; i < 3; i++) {
+    pinMode(PIN_TOY_LED[i], OUTPUT);
+    digitalWrite(PIN_TOY_LED[i], LOW);
+    pinMode(PIN_TOY_BTN[i], INPUT_PULLUP);
+  }
+  randomSeed(analogRead(A5));  // A5 queda al aire con DHT22: ruido como semilla
+#endif
   feeder.attach(PIN_SERVO);
   feeder.write(SERVO_REST_ANGLE);
 
@@ -316,6 +414,9 @@ void loop() {
   readButtons();
   pollScale();
   updateLights();
+#if USE_TOY
+  toyUpdate();
+#endif
   if (buzzUntil && (long)(millis() - buzzUntil) >= 0) {
     digitalWrite(PIN_BUZZER, LOW);
     buzzUntil = 0;

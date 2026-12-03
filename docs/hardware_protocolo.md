@@ -10,7 +10,7 @@ Sensores/LED/buzzer ── Arduino UNO ──USB (serie 115200)── PC ── 
 fuera del alcance del prototipo). Si el script se detiene o la PC se apaga, la cuna aparece
 desconectada en la app (`last_seen_at` deja de avanzar). Voz en tiempo real (RF-19): aplazada.
 
-## 1. Conexiones del Arduino UNO (`colchon_uno.ino` v0.3.0)
+## 1. Conexiones del Arduino UNO (`colchon_uno.ino` v0.4.0)
 | Pieza | Pin |
 |---|---|
 | HX711 | DT → D2, SCK → **A1**, VCC → 5 V, GND |
@@ -20,6 +20,11 @@ desconectada en la app (`last_seen_at` deja de avanzar). Voz en tiempo real (RF-
 | Buzzer activo | D8 → buzzer → GND (si pide más de 20 mA, usa un 2N2222 y 1 kΩ) |
 | Botón 1 / 2 (4 patas) | D4 / **A0** y GND, con `INPUT_PULLUP` (pata de un lado al pin, la del lado opuesto a GND) |
 | Servo MG996R (alimentación) | señal → **D12**; rojo → +5 V de una **fuente aparte de 2 A**; marrón → GND de esa fuente **unido al GND del Arduino**; capacitor de 470–1000 µF entre +5 V y GND de la fuente |
+| Juguete: 3 LED (v0.4.0) | **D9, D10, D13**, cada uno con 220 Ω hacia el LED y GND. Solo encendido/apagado (sin PWM: el servo ocupa el Timer1) |
+| Juguete: 3 botones (v0.4.0) | **A2, A3, A4** y GND, con `INPUT_PULLUP`. El botón J1 va con el LED de D9, J2 con D10 y J3 con D13 |
+
+**Juguete solo con DHT22:** el AHT20 usa A4 como SDA. Si se compila con `USE_DHT22 0`, el juguete queda
+apagado y `TOY` responde `E,toy_disabled`.
 
 **Por qué cambiaron los pines en la v0.3.0:** la librería `Servo` usa el Timer1 del UNO y anula el PWM de
 D9 y D10, que era donde iban dos LED. Los LED pasan a D3/D5/D6/D11 (Timer0 y Timer2); para liberar D3 y D5,
@@ -41,10 +46,16 @@ Se usa CSV y no JSON porque el UNO solo tiene 2 KB de RAM.
 | `B,<1\|2>` | Botón pulsado |
 | `K,<CMD>` | Comando ejecutado |
 | `X,<crudo>` | Respuesta a `RAW` (para calibrar) |
-| `E,<código>` | Error (`aht20_not_found`, `dht22_read_failed`, `hx711_not_found`, `unknown_command`, `cal_invalid`, `servo_invalid`, `line_too_long`) |
+| `G,<aciertos>,<fallos>` | Terminó un juego del juguete (por tiempo, por `TOY,0` o porque empezó otro). Cada `TOY,<s>` produce exactamente un `G` |
+| `E,<código>` | Error (`aht20_not_found`, `dht22_read_failed`, `hx711_not_found`, `unknown_command`, `cal_invalid`, `servo_invalid`, `toy_disabled`, `line_too_long`) |
 
 **PC → Arduino**
-`LIGHT,<0|1>,<brillo 0-100>,<velocidad 0-100>` · `BUZ,<ms 1-5000>` · `SERVO,<ángulo 0-180>,<segundos 1-30>` (inclina el biberón, espera y vuelve solo a 0°) · `TARE` · `RAW` · `CAL,<factor>` (queda en la EEPROM) · `PING`
+`LIGHT,<0|1>,<brillo 0-100>,<velocidad 0-100>` · `BUZ,<ms 1-5000>` · `SERVO,<ángulo 0-180>,<segundos 1-30>` (inclina el biberón, espera y vuelve solo a 0°) · `TOY,<segundos 1-1800>` (juego del juguete; `TOY,0` lo termina) · `TARE` · `RAW` · `CAL,<factor>` (queda en la EEPROM) · `PING`
+
+**Juego del juguete (RF-27):** se enciende uno de los 3 LED al azar (nunca el mismo dos veces seguidas).
+Presionar su botón es un **acierto**: suena un pitido corto (si el buzzer no está sonando por otra cosa) y
+se enciende otro. Presionar otro botón es un **fallo**. Si nadie presiona en 3 s, la luz salta a otro botón
+sin contar fallo.
 
 ## 3. Qué hace el puente (`hardware/bridge`)
 - Reparte las lecturas en **módulos lógicos**, cada uno con su token: `mattress` (peso y eventos del colchón),
@@ -60,6 +71,9 @@ Se usa CSV y no JSON porque el UNO solo tiene 2 KB de RAM.
   `feed` (feeder, `params.angle` y `params.seconds`; por defecto 90° y 5 s → `SERVO`, y sube el evento
   `feeding_started`), `snapshot` (room: toma una foto con la cámara de la PC usando OpenCV y la sube a
   `POST /device/capture`; con `--simulate` sube una imagen fija),
+  `play` / `stop` (toy: `params.seconds`, 120 por defecto, de 1 a 1800 → `TOY`; sube `toy_game_started` y,
+  cuando llega el `G`, `toy_game_ended` con `hits`, `misses` y `played_s`; si el `G` no llega en la
+  duración + 10 s, por ejemplo porque el Arduino se reinició, lo cierra con `interrupted: true`),
   y aplica la configuración de `lights` (`on`, `brightness`, `speed`) cada vez que cambia el estado efectivo.
   El temporizador (RF-22) se evalúa con la hora del **servidor** (`server_time` de `device_poll` contra
   `config.ends_at`); además el job `cm-expire-lights` marca las luces como apagadas en la base cada minuto. Cualquier otro comando se

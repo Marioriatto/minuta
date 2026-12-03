@@ -40,6 +40,14 @@ def test_room_token_and_camera_index(tmp_path):
     assert cfg.camera_index == 1
 
 
+def test_toy_token_from_file_or_env(tmp_path):
+    f = tmp_path / "b.toml"
+    f.write_text(BASE + 'toy = "%s"\n' % TOKEN)
+    assert "toy" in load_config(f, env={}).tokens
+    f.write_text(BASE)
+    assert "toy" in load_config(f, env={"COLCHON_TOKEN_TOY": TOKEN}).tokens
+
+
 def test_upload_capture_sends_raw_jpeg():
     s = StubSession(body={"id": "c1", "size_bytes": 4})
     api = DeviceApi("https://x/functions/v1/device", TOKEN, session=s)

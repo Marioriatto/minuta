@@ -44,8 +44,9 @@
 | Alimentación: botón "Iniciar alimentación" → inclina N° durante N s y vuelve | Ángulo/duración de `devices.config` (fábrica 90° / 5 s). Sin horario. |
 | Habitación: foto bajo demanda con botón en la app | Sin sensor de puerta; el puente toma la foto con OpenCV. |
 | Movimiento solo en el colchón | La detección de movimiento de habitación y juguete no se implementa. |
+| **Juguete** (2026-12-02): 3 botones (A2/A3/A4) + 3 LED (D9/D10/D13) en el mismo UNO; juego "presiona el que se enciende" con duración desde la app | Decisión del usuario. LED solo encendido/apagado (sin PWM por el servo), así que **sin RF-29**. Solo con DHT22 (el AHT20 ocupa A4). Habitación se deja como está. |
 
-**Fuera de alcance por ahora:** temperatura y cantidad del biberón (RF-23, RF-24), recordatorios de alimentación (RF-26), sensor de puerta (RF-31), movimiento de habitación (HAB-001), juguete (RF-27–30), voz (RF-19), vaciado de `storage_cleanup`, exportación `.xlsx`.
+**Fuera de alcance por ahora:** temperatura y cantidad del biberón (RF-23, RF-24), recordatorios de alimentación (RF-26), sensor de puerta (RF-31), movimiento de habitación (HAB-001), brillo y movimiento del juguete (RF-29, RF-30), voz (RF-19), vaciado de `storage_cleanup`, exportación `.xlsx`.
 
 ## 3. Stack
 
@@ -56,7 +57,7 @@
 | Navegación | go_router **14.8.1** | Rutas anidadas bajo `accessories` |
 | Backend | Supabase (Postgres, RLS, Realtime, pg_cron, Edge Functions en Deno) | `supabase_flutter` con `publishableKey` |
 | i18n | `gen-l10n` con `lib/l10n/app_es.arb` | ~190 claves; **solo añadir claves**, no renombrar |
-| Firmware | Arduino UNO (C++), `colchon_uno.ino` **v0.3.1** | Protocolo serie CSV; DHT22 o AHT20 con `USE_DHT22`; librerías HX711, Servo, DHT/AHTX0 |
+| Firmware | Arduino UNO (C++), `colchon_uno.ino` **v0.4.0** | Protocolo serie CSV; DHT22 o AHT20 con `USE_DHT22`; librerías HX711, Servo, DHT/AHTX0 |
 | Puente | Python ≥ 3.11 (`tomllib`) | Tests con pytest |
 | Errores | `Result<T>` + `AppFailure` (sealed) + `runCatching` | Mapeo en `failure_mapper.dart` |
 
@@ -74,7 +75,7 @@ colchon_minuta/
 │  ├─ arduino/colchon_uno/colchon_uno.ino
 │  └─ bridge/                    # puente Python (COM → Supabase)
 │     ├─ colchon_bridge/{__main__,api,bridge,calibrate,config,links,logic,protocol}.py
-│     ├─ tests/                  # 47 tests
+│     ├─ tests/                  # 59 tests
 │     ├─ bridge.example.toml     # plantilla (sí va a git)
 │     └─ bridge.toml             # real, CON tokens (ignorado por git)
 ├─ supabase/
@@ -115,7 +116,7 @@ Arduino UNO ──USB/COM (CSV, 115200)──► Puente Python ──HTTPS──
 - **Un token por módulo lógico** (`mattress`, `cradle`, `lights`): aísla y permite revocar por separado.
 - **Poll cada 3 s** en vez de push al dispositivo: el puente está detrás de NAT y es el mecanismo más simple.
 
-### Hardware (pines, `colchon_uno.ino` v0.3.1; mismos pines que v0.3.0)
+### Hardware (pines, `colchon_uno.ino` v0.4.0; los de v0.3.0 más el juguete)
 | Elemento | Pin |
 |---|---|
 | HX711 DT / SCK | D2 / **A1** |
@@ -125,22 +126,25 @@ Arduino UNO ──USB/COM (CSV, 115200)──► Puente Python ──HTTPS──
 | Buzzer activo | D8 |
 | Botones (INPUT_PULLUP) | D4, **A0** |
 | Servo MG996R (alimentación) | **D12**, con fuente de 5 V / 2 A aparte y GND común |
+| Juguete: 3 LED (220 Ω, solo on/off) | **D9, D10, D13** |
+| Juguete: 3 botones (INPUT_PULLUP) | **A2, A3, A4** (solo con DHT22; `USE_TOY = USE_DHT22`) |
 
 Por qué cambiaron en la v0.3.0: la librería `Servo` usa el Timer1 y anula el PWM de D9/D10 (donde iban dos LED).
-Sketches: `colchon_uno.ino` (todo: balanza, DHT22/AHT20, luces, buzzer, servo; v0.3.1) y `cuna_uno.ino` (cuna sin balanza ni servo, DHT22 en D7, pines viejos; ver `docs/hardware_cuna.md`). Ambos compilan para UNO con el `arduino-cli` del IDE (`C:\Program Files\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe`); `colchon_uno` v0.3.1 compilado en las dos variantes de sensor el 2026-11-26.
+Sketches: `colchon_uno.ino` (todo: balanza, DHT22/AHT20, luces, buzzer, servo, juguete; v0.4.0, compilado en las dos variantes de sensor el 2026-12-02: DHT22 40 % flash / 478 B RAM, AHT20 sin juguete 46 % / 712 B) y `cuna_uno.ino` (cuna sin balanza ni servo, DHT22 en D7, pines viejos; ver `docs/hardware_cuna.md`). Ambos compilan para UNO con el `arduino-cli` del IDE (`C:\Program Files\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe`); `colchon_uno` v0.3.1 compilado en las dos variantes de sensor el 2026-11-26.
 Librerías: HX711 (Bogdan Necula), Servo, DHT sensor library (o Adafruit AHTX0 + BusIO). Calibración del factor de escala en EEPROM.
 **Decisión (2026-11-25): un solo UNO** para todo (`colchon_uno.ino`); el puente lee un solo COM.
 Sketches de prueba en `hardware/arduino/pruebas/` (pines v0.3.0, Monitor Serie 115200, compilados el 2026-11-25): `prueba_conexiones` (LED, botones, buzzer, DHT22), `prueba_balanza` (lectura + **calibración sin Python**: `t`, `c <gramos>`, `g` guarda en EEPROM con el mismo formato que `colchon_uno`, factor = crudo/kg igual que `calibrate.py`) y `prueba_servo` (`<ángulo>`, `p [grados s]`, movimiento suave de 1° en 1°).
 **Peso sin bloquear (v0.3.1):** `pollScale()` toma una lectura cruda solo cuando `scale.is_ready()` y `currentWeight()` envía el promedio de las últimas 5 (se guarda crudo, así tara/calibración nuevas se aplican a todo). Ya no hay pausa del patrón de luces. Siguen bloqueando, pero solo al pedirlos: `TARE` (~1 s) y `RAW`.
 
 ### Protocolo serie (resumen; detalle en `docs/hardware_protocolo.md`)
-- Arduino → PC: `H,<fw>` (hello), `R,<kg>,<°C>,<%>` (lectura cada 2 s), `B,<n>` (botón), `K,<cmd>` (ack), `E,<código>` (error), `X,<raw>` (calibración).
-- PC → Arduino: `LIGHT,<0|1>,<brillo 0-100>,<velocidad 0-100>`, `BUZ,<ms>`, `SERVO,<ángulo 0-180>,<s 1-30>`, `TARE`, `RAW`, `CAL,<factor>`, `PING`.
+- Arduino → PC: `H,<fw>` (hello), `R,<kg>,<°C>,<%>` (lectura cada 2 s), `B,<n>` (botón), `K,<cmd>` (ack), `E,<código>` (error), `X,<raw>` (calibración), `G,<aciertos>,<fallos>` (fin de juego del juguete; uno por cada `TOY,<s>`).
+- PC → Arduino: `LIGHT,<0|1>,<brillo 0-100>,<velocidad 0-100>`, `BUZ,<ms>`, `SERVO,<ángulo 0-180>,<s 1-30>`, `TOY,<s 1-1800>` (`TOY,0` termina), `TARE`, `RAW`, `CAL,<factor>`, `PING`.
 
 ### Lógica del puente
 - RNF-01: lo urgente (eventos y cruces de umbral) sube al instante; el resto, cada **2 s** si hay algo nuevo; poll cada **3 s**. Lecturas guardadas cada 10 s (`sample_interval_s`). Reintentos y buffer de **2000** lecturas.
 - Eventos `presence` / `movement` / `absence`; ausencia y movimiento solo con **periodo de detección abierto**.
 - Comandos de nube: `tare` (colchón), `buzz` (cuna), `feed` (alimentación: `params.angle`/`params.seconds` → `SERVO`, y evento `feeding_started`), `snapshot` (habitación: foto con OpenCV, `[camera] index` en `bridge.toml`, sube a `/capture` y confirma con `capture_id`; con `--simulate` usa una imagen fija "SIMULADA"). La app encola `buzz` y `feed` insertando en `commands` (RLS + trigger `commands_enforce_refs` validan dueño); botones "Hacer sonar la cuna" e "Iniciar alimentación". El token `feeder` en `bridge.toml` es opcional.
+- Juguete (token `toy`, opcional): comandos `play` (`params.seconds`, 120 por defecto, 1–1800 → `TOY`, evento `toy_game_started`) y `stop` (`TOY,0`). El `G` del Arduino genera `toy_game_ended` (`hits`, `misses`, `played_s`); `reported_state` lleva `playing`, `last_hits`, `last_misses`. Si el `G` no llega en duración + 10 s, se cierra con `interrupted: true`. **No** se usa el `H` para detectar reinicios: también responde a `PING`. `--simulate` también juega (1 acierto cada 4 s).
 - Luces: estado efectivo = `config` + `ends_at` comparado con `server_time` (el reloj del servidor manda, no el de la PC).
 - Tras un `Hello` (reinicio del Arduino) se reenvía el estado de luces.
 
@@ -185,6 +189,7 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
   - `feeder` **ya existía** con `default_config` de la base inicial (`amount`, `target_temperature_c`, `duration_minutes`), sin `angle`/`seconds`: la app usa 90° / 5 s por defecto (`FeederRules`). `feeding_started` creado sin severidad.
   - `room`: tipo creado; bucket privado `captures` (solo JPEG ≤ 2 MB); política `captures_owner_read` en `storage.objects` (SELECT, `authenticated`, primera carpeta = `auth.uid()`). La tabla `captures`, `device_register_capture`, la cuota de 1 GB, la caducidad de 30 días y `storage_cleanup` ya existían.
   - Falta crear los módulos (el usuario, en el SQL Editor): `provision_device('feeder', 'SN-PROTO-FEEDER')` y `provision_device('room', 'SN-PROTO-ROOM')`.
+- Aplicada el 2026-12-02 (con "ok" del usuario; verificado con consulta de solo lectura): `toy_game` (versión 20261203040159; archivo `20261202000000_toy_game.sql`). Eventos `toy_game_started` / `toy_game_ended` creados (categoría `toy`, sin severidad). El tipo `toy` **ya existía** con `default_config` de la base inicial `{"brightness": 50, "play_minutes": 10}` (no se cambió; el puente usa 120 s si `play` no trae `seconds`; la app deberá mandar `seconds`). Falta: `provision_device('toy', 'SN-PROTO-TOY')` (el usuario, en el SQL Editor).
 - `revoke_devices_update`: aplicada el 2026-11-21 **a mano en el SQL Editor**, así que **no aparece** en `list_migrations` (el historial de migraciones no la registra).
 - Ojo: en producción el dueño de `babies` es **`owner_id`** (no `parent_id` como dice `docs/fase2_contrato.md`).
 - **Foto del esquema** de producción: `supabase/schema/produccion_2026-11-21.sql` (`pg_dump --schema-only --schema=public`, sin datos). Es **referencia**, no una migración: ya incluye todas las migraciones de arriba. Para regenerarla: `pg_dump "<cadena Session pooler sin contraseña>" --schema-only --schema=public --no-owner -f supabase/schema/produccion_<fecha>.sql` (host `aws-0-us-east-1.pooler.supabase.com`; la conexión directa `db.<ref>.supabase.co` es solo IPv6). La migración inicial original (`init.sql`) no se recuperó.
@@ -215,6 +220,7 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 | Fase 2 (perfiles de bebé) | **Validada por el usuario** el 2026-11-25 |
 | Restablecer / desvincular (APP-014, APP-003) | Migración `device_admin` aplicada y app lista el 2026-11-26; **falta** probar en el teléfono |
 | Tarar y confirmar alimentación (CM-69, CM-99) | App lista el 2026-11-26 (`flutter test` 260/260): "Tarar" en el colchón (en línea y sin detección, con confirmación, comando `tare`); alimentación con confirmación y "Alimentando…" durante 3 s + duración (`FeederRules.inProgressFor`, estimado); **falta** probar en el teléfono |
+| Juguete (RF-27, RF-28) | Firmware v0.4.0 compila, puente con 59/59 tests (2026-12-02); migración `toy_game` **aplicada** (2026-12-02); falta crear el módulo; **sin pantalla en la app** (se inicia con un `insert` en `commands`, ver la migración); sin probar con hardware |
 | Push (RF-03) | **Verificado de punta a punta** el 2026-11-19: puente `--simulate alarm` → alerta `temperature_high` de la cuna → función `push` (`sent:1`) → notificación recibida en el teléfono |
 
 ### Checklist de primera ejecución
@@ -243,11 +249,12 @@ Estado: **desplegada (v1) y funcionando contra producción** (confirmado por el 
 | RF-10 / APP-005 registros por tipo | `features/records` (`RecordsPage`, `records_controllers.dart`, `RecordsRepositoryImpl`) sobre `readings_hourly` y `events` |
 | RF-32 / HAB-003 foto de la habitación (bajo demanda) | `room_page.dart`, `TakeSnapshot`, `capturesProvider`, comando `snapshot`, `Bridge._snapshot` + `camera.py` (OpenCV), ruta `/capture`, migración `room_camera` |
 | RF-25 / APP-006 iniciar alimentación (servo) | `feeder_page.dart`, `StartFeeding`, comando `feed`, `Bridge._feed`, `SERVO` en firmware, migración `feeder_servo` |
+| RF-27 / RF-28 (JUG-001, JUG-002) juego del juguete | `toyUpdate()` en `colchon_uno.ino`, `TOY` / `G`, `Bridge._play` / `_toy_ended`, comandos `play` / `stop`, migración `toy_game` (app pendiente) |
 | Seguridad / secretos | Token por módulo, RLS, `bridge.toml` ignorado |
 
 ## 10. Pendiente y riesgos
 
-**Siguiente:** crear los módulos `feeder` y `room` (SQL Editor), vincularlos en la app y probar servo y cámara; probar con el hardware real (sin `--simulate`); confirmar *leaked password protection* (solo plan Pro); Figma si se aportan diseños.
+**Siguiente:** crear el módulo `toy` y hacer la pantalla del juguete en la app (duración + iniciar/detener + último resultado); crear los módulos `feeder` y `room` (SQL Editor), vincularlos en la app y probar servo y cámara; probar con el hardware real (sin `--simulate`); confirmar *leaked password protection* (solo plan Pro); Figma si se aportan diseños.
 
 **Backlog:** en Jira, proyecto **CM** (10 épicas, 32 historias, 75 subtareas, 139 puntos). Detalle y mapeo en `docs/backlog.md` (estados actualizados el 2026-11-25; **Jira aún no**).
 

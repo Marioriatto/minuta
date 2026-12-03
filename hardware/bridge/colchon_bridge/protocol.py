@@ -37,7 +37,14 @@ class DeviceError:
     code: str
 
 
-Message = Sample | Button | Hello | RawValue | Ack | DeviceError
+@dataclass(frozen=True)
+class GameResult:
+    """Fin de un juego del juguete (RF-27): aciertos y fallos."""
+    hits: int
+    misses: int
+
+
+Message = Sample | Button | Hello | RawValue | Ack | DeviceError | GameResult
 
 
 def _num(text: str) -> float | None:
@@ -65,6 +72,8 @@ def parse_line(line: str) -> Message | None:
         return Ack(parts[1])
     if kind == "E" and len(parts) == 2:
         return DeviceError(parts[1])
+    if kind == "G" and len(parts) == 3 and parts[1].isdigit() and parts[2].isdigit():
+        return GameResult(int(parts[1]), int(parts[2]))
     return None
 
 
@@ -86,6 +95,14 @@ def cmd_servo(angle: int, seconds: int) -> str:
     angle = max(0, min(SERVO_MAX_ANGLE, int(angle)))
     seconds = max(1, min(SERVO_MAX_SECONDS, int(seconds)))
     return f"SERVO,{angle},{seconds}"
+
+
+TOY_MAX_SECONDS = 1800
+
+
+def cmd_toy(seconds: int) -> str:
+    """Juego del juguete durante `seconds` s (RF-28); 0 lo termina."""
+    return f"TOY,{max(0, min(TOY_MAX_SECONDS, int(seconds)))}"
 
 
 def cmd_cal(factor: float) -> str:

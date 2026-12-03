@@ -30,6 +30,18 @@ def test_commands_are_clamped():
     assert p.cmd_buzz(0) == "BUZ,1"
 
 
+def test_game_result_is_parsed():
+    assert p.parse_line("G,12,3") == p.GameResult(12, 3)
+    for bad in ["G,1", "G,a,2", "G,-1,2", "G,1,2,3"]:
+        assert p.parse_line(bad) is None, bad
+
+
+def test_toy_command_is_clamped():
+    assert p.cmd_toy(120) == "TOY,120"
+    assert p.cmd_toy(99999) == "TOY,1800"
+    assert p.cmd_toy(-5) == "TOY,0"
+
+
 def test_servo_command_is_clamped():
     assert p.cmd_servo(90, 5) == "SERVO,90,5"
     assert p.cmd_servo(400, 99) == "SERVO,180,30"

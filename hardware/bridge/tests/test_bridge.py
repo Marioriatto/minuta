@@ -222,6 +222,132 @@ def test_feed_with_bad_params_fails_cleanly():
     assert feeder.acks[0][:2] == (14, "failed")
 
 
+# ---- Juguete (RF-27, RF-28) ---------------------------------------------------
+
+def _toy(*cmds):
+    return FakeApi({"commands": list(cmds), "detection": None})
+
+
+def test_play_starts_game_acks_and_logs_started():
+    toy = _toy({"id": 31, "command": "play", "params": {"seconds": 60}},)
+    b, link, clock, apis = make(mattress=FakeApi(), cradle=FakeApi(), toy=toy)
+    b.poll(force=True)
+    assert link.written == ["TOY,60"]
+    assert toy.acks == [(31, "done", None)]
+    ev = list(b.outbox["toy"].events)
+    assert [e["type"] for e in ev] == ["toy_game_started"]
+    assert ev[0]["payload"] == {"seconds": 60}
+    assert b.outbox["toy"].state["playing"] is True
+    assert b._urgent
+
+
+def test_play_uses_default_and_clamps_seconds():
+    toy = _toy({"id": 32, "command": "play", "params": {}},
+               {"id": 33, "command": "play", "params": {"seconds": 99999}},
+               {"id": 34, "command": "play", "params": {"seconds": 0}})
+    b, link, clock, apis = make(mattress=FakeApi(), cradle=FakeApi(), toy=toy)
+    b.poll(force=True)
+    assert link.written == ["TOY,120", "TOY,1800", "TOY,1"]
+
+
+def test_game_result_logs_ended_with_score_and_duration():
+    toy = _toy({"id": 35, "command": "play", "params": {"seconds": 60}})
+    b, link, clock, apis = make(mattress=FakeApi(), cradle=FakeApi(), toy=toy)
+    b.poll(force=True)
+    clock.t += 60
+    link.inbox = ["G,14,2"]
+    b.process_serial()
+    ended = list(b.outbox["toy"].events)[-1]
+    assert ended["type"] == "toy_game_ended"
+    assert ended["payload"] == {"hits": 14, "misses": 2, "played_s": 60}
+    state = b.outbox["toy"].state
+    assert state == {"playing": False, "last_hits": 14, "last_misses": 2}
+
+
+def test_restart_closes_old_game_without_mixing_durations():
+    toy = _toy({"id": 36, "command": "play", "params": {"seconds": 60}})
+    b, link, clock, apis = make(mattress=FakeApi(), cradle=FakeApi(), toy=toy)
+    b.poll(force=True)
+    clock.t += 20
+    toy.poll_data["commands"] = [{"id": 37, "command": "play", "params": {"seconds": 30}}]
+    b.poll(force=True)
+    link.inbox = ["G,3,0", "K,TOY"]          # el Arduino cierra el viejo antes del nuevo
+    b.process_serial()
+    ended = [e for e in b.outbox["toy"].events if e["type"] == "toy_game_ended"]
+    assert ended[0]["payload"]["played_s"] == 20
+    assert b.outbox["toy"].state["playing"] is True   # el nuevo sigue en curso
+    clock.t += 30
+    link.inbox = ["G,5,1"]
+    b.process_serial()
+    ended = [e for e in b.outbox["toy"].events if e["type"] == "toy_game_ended"]
+    assert ended[1]["payload"]["played_s"] == 30
+    assert b.outbox["toy"].state["playing"] is False
+
+
+def test_stop_sends_toy_zero():
+    toy = _toy({"id": 38, "command": "stop", "params": {}})
+    b, link, clock, apis = make(mattress=FakeApi(), cradle=FakeApi(), toy=toy)
+    b.poll(force=True)
+    assert link.written == ["TOY,0"]
+    assert toy.acks == [(38, "done", None)]
+
+
+def test_hello_does_not_end_game_but_missing_result_expires_it():
+    toy = _toy({"id": 39, "command": "play", "params": {"seconds": 60}})
+    b, link, clock, apis = make(mattress=FakeApi(), cradle=FakeApi(), toy=toy)
+    b.poll(force=True)
+    toy.poll_data["commands"] = []
+    clock.t += 5
+    link.inbox = ["H,0.4.0"]                 # respuesta a PING: no es un reinicio
+    b.step()                                 # step() también sube lo urgente
+
+    def toy_events():
+        return [e for batch in apis["toy"].ingested for e in batch[1]] + list(b.outbox["toy"].events)
+
+    assert [e["type"] for e in toy_events()] == ["toy_game_started"]
+    clock.t += 64                            # 69 s < 60 + 10 de margen
+    b.step()
+    assert b.outbox["toy"].state["playing"] is True
+    clock.t += 1                             # el G nunca llegó (Arduino reiniciado)
+    b.step()
+    ended = toy_events()[-1]
+    assert ended["type"] == "toy_game_ended"
+    assert ended["payload"] == {"interrupted": True, "played_s": 70}
+    assert b.outbox["toy"].state["playing"] is False
+
+
+def test_play_is_only_for_the_toy_and_result_without_toy_is_harmless():
+    cradle = _toy({"id": 40, "command": "play", "params": {}})
+    b, link, clock, apis = make(mattress=FakeApi(), cradle=cradle)
+    b.poll(force=True)
+    assert link.written == [] and cradle.acks[0][:2] == (40, "failed")
+    link.inbox = ["G,1,1"]                   # sin módulo toy: no rompe nada
+    b.process_serial()
+    assert "toy" not in b.outbox
+
+
+def test_play_with_bad_params_fails_cleanly():
+    toy = _toy({"id": 41, "command": "play", "params": {"seconds": "mucho"}})
+    b, link, clock, apis = make(mattress=FakeApi(), cradle=FakeApi(), toy=toy)
+    b.poll(force=True)
+    assert link.written == [] and toy.acks[0][:2] == (41, "failed")
+
+
+def test_simulator_plays_toy_game():
+    clock = Clock()
+    link = FakeLink("normal", clock=clock, seed=1)
+    toy = _toy({"id": 42, "command": "play", "params": {"seconds": 20}})
+    apis = {"mattress": FakeApi(), "cradle": FakeApi(), "toy": toy}
+    b = Bridge(link, apis, Tuning(), clock)
+    b.poll(force=True)
+    for _ in range(25):
+        clock.t += 1
+        b.process_serial()
+    ended = [e for e in b.outbox["toy"].events if e["type"] == "toy_game_ended"]
+    assert len(ended) == 1 and ended[0]["payload"]["hits"] == 5
+    assert ended[0]["payload"]["played_s"] == 20
+
+
 def _lights(cfg, server_time="2026-11-19T19:00:00+00:00"):
     return FakeApi({"commands": [], "detection": None, "config": cfg, "server_time": server_time})
 

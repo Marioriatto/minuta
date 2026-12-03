@@ -19,6 +19,8 @@ MAX_BUFFERED = 2000
 DROP_STATUSES = {400, 401, 403, 404, 413, 422}  # reintentar no arreglaría nada
 FEED_DEFAULT_ANGLE = 90      # inclinación del biberón si la app no la indica
 FEED_DEFAULT_SECONDS = 5
+TOY_DEFAULT_SECONDS = 120    # duración del juego si la app no la indica (RF-28)
+TOY_RESULT_GRACE_S = 10      # margen para que llegue el G,… antes de darlo por perdido
 
 
 def iso(epoch: float) -> str:
@@ -83,6 +85,11 @@ class Bridge:
         # Umbrales de la cuna (config.thresholds) y último nivel visto por métrica.
         self.thresholds: dict[str, tuple[float | None, float | None]] = {}
         self._levels: dict[str, str] = {}
+        # Juguete: (inicio, segundos) de cada juego que aún espera su `G,…`. Cada
+        # TOY,<s> produce exactamente un G; si el Arduino se reinicia, el G nunca
+        # llega y el juego se cierra por plazo (ver _expire_toy_games). No se usa
+        # el `H`: también es la respuesta a PING y no prueba un reinicio.
+        self._toy_games: deque[tuple[float, int]] = deque()
 
     # ---- entrada serie -----------------------------------------------------
     def process_serial(self) -> None:
@@ -95,6 +102,8 @@ class Bridge:
                 self.firmware = msg.firmware
                 self._last_light = None  # el Arduino se reinició: reenviar las luces
                 log.info("Arduino listo (firmware %s)", msg.firmware)
+            elif isinstance(msg, p.GameResult):
+                self._toy_ended(now, {"hits": msg.hits, "misses": msg.misses})
             elif isinstance(msg, p.Button):
                 log.info("Botón %d pulsado", msg.id)
             elif isinstance(msg, p.RawValue):
@@ -253,6 +262,10 @@ class Bridge:
                 self.link.write(p.cmd_buzz(int(params.get("ms", 500))))
             elif name == "feeder" and kind == "feed":
                 self._feed(params)
+            elif name == "toy" and kind == "play":
+                self._play(params)
+            elif name == "toy" and kind == "stop":
+                self.link.write(p.cmd_toy(0))  # el Arduino responde G,… y ahí se cierra
             else:
                 api.ack(cid, "failed", {"error": "unsupported_command"})
                 return
@@ -298,7 +311,47 @@ class Bridge:
             "feeding_started", "Alimentación iniciada desde la app",
             {"angle": angle, "seconds": seconds}, now))
 
+    def _play(self, params: dict) -> None:
+        """Juguete (RF-27, RF-28): empieza un juego de `params.seconds` segundos."""
+        seconds = int(params.get("seconds", TOY_DEFAULT_SECONDS))
+        seconds = max(1, min(p.TOY_MAX_SECONDS, seconds))
+        now = self.clock()
+        # Si había un juego, el Arduino lo cierra (G,…) antes de empezar este.
+        self.link.write(p.cmd_toy(seconds))
+        self._toy_games.append((now, seconds))
+        self.outbox["toy"].state["playing"] = True
+        self._queue_event("toy", DetectedEvent(
+            "toy_game_started", "Juego del juguete iniciado desde la app",
+            {"seconds": seconds}, now))
+
+    def _toy_ended(self, now: float, payload: dict) -> None:
+        """Fin del juego: evento con el resultado y estado `playing = False`."""
+        started = self._toy_games.popleft()[0] if self._toy_games else None
+        log.info("Juego del juguete terminado: %s", payload)
+        if "toy" not in self.outbox:
+            return  # sin token `toy`: solo queda en el log
+        if started is not None:
+            payload = {**payload, "played_s": int(now - started)}
+        box = self.outbox["toy"]
+        box.state["playing"] = bool(self._toy_games)
+        if "hits" in payload:
+            box.state["last_hits"] = payload["hits"]
+            box.state["last_misses"] = payload["misses"]
+        self._queue_event("toy", DetectedEvent(
+            "toy_game_ended", "Juego del juguete terminado", payload, now))
+
+    def _expire_toy_games(self) -> None:
+        """Cierra el juego si su `G` no llegó a tiempo (Arduino reiniciado o cable
+        suelto): así la app no lo ve "jugando" para siempre."""
+        now = self.clock()
+        while self._toy_games:
+            started, seconds = self._toy_games[0]
+            if now < started + seconds + TOY_RESULT_GRACE_S:
+                return
+            self._toy_ended(now, {"interrupted": True})
+
     def step(self) -> None:
         self.process_serial()
+        self._expire_toy_games()
         self.flush()
         self.poll()

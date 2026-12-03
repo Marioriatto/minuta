@@ -1,6 +1,7 @@
 # Copia este archivo a bridge.toml (está en .gitignore) y rellénalo.
 # Los tokens también se pueden dar por variables de entorno:
-#   COLCHON_TOKEN_MATTRESS, COLCHON_TOKEN_CRADLE, COLCHON_TOKEN_LIGHTS
+#   COLCHON_TOKEN_MATTRESS, COLCHON_TOKEN_CRADLE, COLCHON_TOKEN_LIGHTS,
+#   COLCHON_TOKEN_FEEDER, COLCHON_TOKEN_ROOM, COLCHON_TOKEN_TOY
 
 [api]
 # URL base de la Edge Function (sin barra final)
@@ -19,6 +20,7 @@ cradle = ""
 lights = ""
 feeder = ""            # opcional: alimentación (servo del biberón, RF-25)
 room = ""              # opcional: habitación (fotos con la cámara de esta PC, RF-32)
+toy = ""               # opcional: juguete (3 botones con luz, RF-27/RF-28)
 
 [camera]
 index = 0              # 0 = cámara principal de la PC; prueba 1 si tienes una cámara USB extra

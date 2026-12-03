@@ -76,6 +76,16 @@ class FakeLink:
         self._pending: list[str] = ["H,sim-0.1.0"]
         self.written: list[str] = []
         self.light = (0, 0, 0)
+        self._toy_ends: float | None = None  # juego del juguete en curso
+        self._toy_started = 0.0
+
+    def _toy_result(self, now: float) -> str:
+        """Simula un bebé que acierta ~1 vez cada 4 s y falla de vez en cuando."""
+        played = max(0.0, now - self._toy_started)
+        hits = int(played / 4)
+        misses = self._rng.randint(0, max(0, hits // 3))
+        self._toy_ends = None
+        return f"G,{hits},{misses}"
 
     def _values(self, t: float) -> tuple[float, float, float]:
         weight = 0.0 if t < 10 else 5.84
@@ -95,6 +105,8 @@ class FakeLink:
             w, t, h = self._values(self._next - self._t0)
             self._pending.append(f"R,{w:.3f},{t:.2f},{h:.2f}")
             self._next += self._period
+        if self._toy_ends is not None and now >= self._toy_ends:
+            self._pending.append(self._toy_result(self._toy_ends))
         out, self._pending = self._pending, []
         return out
 
@@ -102,6 +114,13 @@ class FakeLink:
         self.written.append(line)
         if line.startswith("LIGHT,"):
             self.light = tuple(int(x) for x in line.split(",")[1:4])
+        if line.startswith("TOY,"):  # igual que el firmware: cierra el juego anterior
+            now = self._clock()
+            if self._toy_ends is not None:
+                self._pending.append(self._toy_result(now))
+            seconds = int(line.split(",")[1])
+            if seconds > 0:
+                self._toy_started, self._toy_ends = now, now + seconds
         self._pending.append("K," + line.split(",")[0])
 
     def close(self) -> None:
