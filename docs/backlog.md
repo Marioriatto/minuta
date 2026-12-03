@@ -12,7 +12,7 @@ Prioridad Jira: Alta → High · Media → Medium · Baja → Low.
 **Cargado en Jira (2026-11-19):** proyecto **CM** «Colchón Minuta» (Scrum, team-managed) en
 `marioriatto.atlassian.net`. Épicas CM-1 a CM-10 (E1–E10 en orden), historias CM-11 a CM-42 en el orden
 de este documento, con su prioridad, «Story point estimate» y etiquetas (`srs`/`derivada`, RF-xx), y
-subtareas CM-43 a CM-117. Si cambias algo, actualízalo en Jira: este archivo es la foto inicial. **Estados sincronizados con Jira el 2026-11-26** (las historias fuera de alcance quedan en To Do con la etiqueta `fuera-de-alcance`; las subtareas no se tocaron).
+subtareas CM-43 a CM-117. Si cambias algo, actualízalo en Jira: este archivo es la foto inicial. **Estados sincronizados con Jira el 2026-12-02:** el juguete (JUG-001, JUG-002) pasó a Done; las historias fuera de alcance y sus subtareas se cerraron en Done con la etiqueta `fuera-de-alcance` y un comentario "no se hará" (el proyecto no tiene estado "Won't do"); épicas E4, E8, E9 y E10 en Done. Quedan abiertas solo las pruebas con hardware/teléfono, la configuración de Google (CM-47 a CM-50), la prueba de carga (CM-46), CUNA-006 (CM-21), RNF-01 (CM-118) y TEC-001 (CM-120).
 
 | Épica | Historias | Puntos |
 |---|---|---|
@@ -352,13 +352,13 @@ Requisitos: RF-23 a RF-26. Fuera del alcance del prototipo actual.
 ---
 
 ## E9 — Juguete interactivo
-Requisitos: RF-27 a RF-30. Fuera del alcance del prototipo actual.
+Requisitos: RF-27 a RF-30. JUG-001 y JUG-002 hechos (2026-12-02); JUG-003 y JUG-004 fuera de alcance.
 
 ### JUG-001 — Juego interactivo del juguete
 - **Historia:** Como Usuario, quiero que mi bebé interactúe con un juego de luces aleatorias en los botones del juguete para entretenerse y presionar los botones encendidos.
 - **Criterios de aceptación (SRS):** El juguete enciende botones luminosos al azar para que el bebé los presione durante la sesión de juego.
 - **Prioridad:** Media · **Estimación:** 5 · **Trazabilidad:** RF-27
-- **Estado:** Fuera de alcance por decisión del equipo (2026-11-25).
+- **Estado:** Hecho (2026-12-02), simplificado: 3 botones (A2/A3/A4) + 3 LED (D9/D10/D13) en el mismo UNO (`colchon_uno.ino` v0.4.0). En vez de un evento por pulsación, `toy_game_ended` con aciertos y fallos al terminar cada juego. Sin probar con hardware.
 - **Tareas:**
   1. Firmware del juego (botones con LED al azar).
   2. Reportar pulsaciones como eventos.
@@ -367,7 +367,7 @@ Requisitos: RF-27 a RF-30. Fuera del alcance del prototipo actual.
 - **Historia:** Como Usuario, quiero establecer la duración del juego e iniciar el periodo de juego desde la app para controlar el tiempo que el bebé juega con el juguete interactivo.
 - **Criterios de aceptación (SRS):** La app incluye widgets para definir el tiempo de juego e iniciar la sesión del juguete.
 - **Prioridad:** Baja · **Estimación:** 3 · **Trazabilidad:** RF-28
-- **Estado:** Fuera de alcance por decisión del equipo (2026-11-25).
+- **Estado:** Hecho (2026-12-02): pantalla del juguete (duración 1/2/5/10 min, iniciar/detener, último resultado), comandos `play` / `stop`, migración `toy_game` aplicada. Falta probar en el teléfono.
 - **Tareas:**
   1. RPC para iniciar sesión de juego con duración.
   2. Widgets de duración e inicio.
